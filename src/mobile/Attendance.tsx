@@ -133,9 +133,9 @@ export function AttendanceCheck({ mode }: { mode: "student" | "teacher" }) {
                         <Icon name="right" size={12} stroke={2.2} />
                       </button>
                     </div>
-                    <div className="att-row">
+                    <div className="col g8">
                       <Toggle value={d.studentMarks[`${date}|${s.id}`]} onChange={(m) => setStudentMark(date, s.id, m)} />
-                      <TalentQuick student={s} date={date} />
+                      <div className="tq-row"><TalentQuick student={s} date={date} /></div>
                     </div>
                   </div>
                 );
