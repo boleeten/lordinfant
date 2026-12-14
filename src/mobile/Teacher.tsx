@@ -499,6 +499,7 @@ export function MyInfo({ base }: { base: "/t" | "/h" }) {
     toast(r.message, r.ok ? "info" : "error");
   };
   const testPush = async () => {
+    await enablePush(u.id);
     const r = await sendTestNotification(`${base}/check`);
     toast(r.message, r.ok ? "info" : "error");
   };

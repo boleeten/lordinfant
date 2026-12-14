@@ -195,6 +195,7 @@ function AdminMyInfo({ onClose, onPassword }: { onClose: () => void; onPassword:
     refresh((x) => x + 1);
   };
   const testPush = async () => {
+    await enablePush(u.id);
     const r = await sendTestNotification("/admin");
     toast(r.message, r.ok ? "info" : "error");
   };

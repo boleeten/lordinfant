@@ -29,7 +29,16 @@ export async function enablePush(userId: string): Promise<{ ok: boolean; message
   const reg = await navigator.serviceWorker.ready;
   if (remoteEnabled && VAPID_PUBLIC_KEY) {
     try {
-      const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) }));
+      const key = keyBytes(VAPID_PUBLIC_KEY);
+      let sub = await reg.pushManager.getSubscription();
+      // 예전 키로 만든 등록이면(다른 키로 서명하면 푸시 서비스가 거절) 지우고 지금 키로 다시 등록한다.
+      const old = sub?.options.applicationServerKey;
+      if (sub && (!old || new Uint8Array(old).join() !== key.join())) {
+        remote.remove("push_subscriptions", { userId, endpoint: sub.endpoint });
+        await sub.unsubscribe();
+        sub = null;
+      }
+      sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
       remote.upsert("push_subscriptions", { userId, endpoint: sub.endpoint, subscription: sub.toJSON() });
     } catch (e) {
       return { ok: false, message: `이 기기를 알림 대상으로 등록하지 못했습니다. ${(e as Error).message}` };

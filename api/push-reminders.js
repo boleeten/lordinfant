@@ -35,7 +35,7 @@ async function pushAdmins(sb, payload, except, roles = ["admin", "super"]) {
       await webpush.sendNotification(s.subscription, JSON.stringify(payload));
       sent++;
     } catch (e) {
-      if (e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().match({ user_id: s.user_id, endpoint: s.endpoint });
+      if (e.statusCode === 403 || e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().match({ user_id: s.user_id, endpoint: s.endpoint });
     }
   }
   return { sent, devices: (subs || []).length };
@@ -66,7 +66,7 @@ export default async function handler(req, res) {
         sent++;
       } catch (e) {
         lastError = e.body || e.message || String(e.statusCode);
-        if (e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().match({ user_id: me.user.id, endpoint: s.endpoint });
+        if (e.statusCode === 403 || e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().match({ user_id: me.user.id, endpoint: s.endpoint });
       }
     }
     if (!sent) return res.status(502).json({ error: `기기로 보내지 못했습니다. 내 정보에서 '푸시 알림'을 한 번 더 눌러 기기를 다시 등록해 주세요. (${lastError})` });
@@ -99,7 +99,7 @@ export default async function handler(req, res) {
         await webpush.sendNotification(s.subscription, payload);
         sent++;
       } catch (e) {
-        if (e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().match({ user_id: note.author_id, endpoint: s.endpoint });
+        if (e.statusCode === 403 || e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().match({ user_id: note.author_id, endpoint: s.endpoint });
       }
     }
     return res.status(200).json({ sent, devices: (subs || []).length });
@@ -186,7 +186,7 @@ export default async function handler(req, res) {
       } catch (e) {
         lastError = e.body || e.message || String(e.statusCode);
         console.error("[message push] 전송 실패", e.statusCode, lastError);
-        if (e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().match({ user_id: s.user_id, endpoint: s.endpoint });
+        if (e.statusCode === 403 || e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().match({ user_id: s.user_id, endpoint: s.endpoint });
       }
     }
     // 알림을 받지 못한 교사: 기기 등록이 없거나 모든 기기 전송이 실패한 사람
@@ -280,7 +280,7 @@ export default async function handler(req, res) {
         result = "성공";
       } catch (e) {
         // 만료된 기기 등록은 지운다
-        if (e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().match({ user_id: s.user_id, endpoint: s.endpoint });
+        if (e.statusCode === 403 || e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().match({ user_id: s.user_id, endpoint: s.endpoint });
       }
     }
     if (result === "성공") sent++;
