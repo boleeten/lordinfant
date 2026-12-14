@@ -1,15 +1,90 @@
-<svg width="129" height="129" viewBox="0 0 129 129" fill="none" xmlns="http://www.w3.org/2000/svg">
-<!-- 영아부 앱 아이콘: 노란 바탕(유아유치부와 같은 메인 색) 위 아기 얼굴 -->
-<rect width="129" height="129" fill="#FFD44A"/>
-<g stroke="#33312E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-<circle cx="31" cy="70" r="8" fill="#FFF4D9"/>
-<circle cx="98" cy="70" r="8" fill="#FFF4D9"/>
-<circle cx="64.5" cy="70" r="33" fill="#FFF4D9"/>
-<path d="M64.5 37C60 30 62 23 68 22C73 21.5 75 26 72 29C69.5 31.5 66 30 66.5 27.5" fill="none"/>
-<path d="M48 66Q52.5 61 57 66" fill="none"/>
-<path d="M72 66Q76.5 61 81 66" fill="none"/>
-<path d="M57 81Q64.5 87.5 72 81" fill="none"/>
-</g>
-<ellipse cx="45" cy="77" rx="5" ry="3.5" fill="#FF9E8A" opacity="0.75"/>
-<ellipse cx="84" cy="77" rx="5" ry="3.5" fill="#FF9E8A" opacity="0.75"/>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="_레이어_1" data-name="레이어_1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1254 1254">
+  <!-- Generator: Adobe Illustrator 31.0.1, SVG Export Plug-In . SVG Version: 2.1.5 Build 8)  -->
+  <defs>
+    <style>
+      .st0 {
+        fill: #ae6637;
+        stroke-width: 24px;
+      }
+
+      .st0, .st1, .st2, .st3, .st4, .st5, .st6, .st7, .st8 {
+        stroke: #33312e;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .st9 {
+        fill: #33312e;
+      }
+
+      .st10 {
+        fill: #e2dd30;
+      }
+
+      .st1, .st2 {
+        fill: #fff4d9;
+      }
+
+      .st1, .st4 {
+        stroke-width: 18px;
+      }
+
+      .st2 {
+        stroke-width: 25px;
+      }
+
+      .st3 {
+        fill: #88d8cf;
+      }
+
+      .st3, .st8 {
+        stroke-width: 16px;
+      }
+
+      .st4 {
+        fill: #fff;
+      }
+
+      .st5 {
+        stroke-width: 26px;
+      }
+
+      .st5, .st6, .st7 {
+        fill: none;
+      }
+
+      .st6 {
+        stroke-width: 10px;
+      }
+
+      .st7 {
+        stroke-width: 15px;
+      }
+
+      .st11 {
+        fill: #f38b91;
+      }
+
+      .st8 {
+        fill: #f8d09d;
+      }
+    </style>
+  </defs>
+  <rect class="st10" y="0" width="1254" height="1254"/>
+  <g>
+    <path class="st2" d="M265,594c27-155,164-272,340-271,179-14,336,101,365,273,47-33,108,12,108,83s-46,111-108,91c-27,147-169,262-349,262-171,4-321-110-356-265-47,32-107-13-103-80C163,624,209,571,265,594Z"/>
+    <path class="st0" d="M547,400c31,39,114,13,163-34s71-110,28-161c-40-49-111-36-143-14-48,34-49,77-12,102,28,20,65,12,78-10,8-13,2-20-7-23M654,260c37,28-20,63-62,81-37,17-45,40-45,59L654,260Z"/>
+    <path class="st5" d="M460,607l97,17-96,71M690,529q46-50,86-38"/>
+    <circle class="st9" cx="728" cy="612" r="30"/>
+    <circle class="st11" cx="401" cy="767" r="58"/>
+    <circle class="st11" cx="841" cy="748" r="56"/>
+    <path class="st9" d="M552,734c33,14,44,41,40,72-3,23-15,38-32,46,29,12,53-23,53-44l18,1,2-26h-22C604,753,581,729,552,734ZM736,703c-37,14-46,48-33,79l-16,12-13-15C681,730,700,706,736,703Z"/>
+    <path class="st8" d="M652,898c-15-14-7-30-5-45,3-21-17-32-23-46-11-25,13-52,34-42,25,10,23,33,45,42,14,7,33,5,46,24L652,898Z"/>
+    <path class="st3" d="M651,885l92-56c24-16,50-6,61,12,14,20,9,37-2,48l-112,68c-17,9-40-4-49-21C633,918,637,899,651,885Z"/>
+    <path class="st4" d="M698,926l76-46c25-15,47-3,63,19l61,93c21,33-5,64-37,83l-50,25c-34,15-61,0-81-22l-50-74C663,977,666,945,698,926Z"/>
+    <path class="st7" d="M720,976l32-19M744,1015l32-19"/>
+    <path class="st1" d="M830,887c22-19,51-15,74-1,30,19,48,51,41,83-6,29-27,45-53,43-21-1-34-15-32-32-20-1-33-18-26-36-18-4-25-19-14-40L830,887Z"/>
+    <path class="st6" d="M834,944q13-14,29-20M860,980q10-11,27-18"/>
+  </g>
 </svg>
