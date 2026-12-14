@@ -111,7 +111,7 @@ export function TalentGrid({ students, year, months, onOpen, totals }: { student
       <thead>
         {months.length > 1 && <tr className="month-row">
           <th className="stick s1" />
-          {cols.map((c) => <th key={c.m} colSpan={c.sundays.length + TALENT.prayer.max + TALENT.verse.max + 1} className="c month">{c.m}월</th>)}
+          {cols.map((c) => <th key={c.m} data-m={c.m} colSpan={c.sundays.length + TALENT.prayer.max + TALENT.verse.max + 1} className="c month">{c.m}월</th>)}
           {totals && <th colSpan={4} className="c month">합계</th>}
         </tr>}
         <tr>
@@ -163,7 +163,15 @@ export function TalentPage() {
       <div className="mbody">
         <strong className="t-base b">{year}년</strong>
         <p className="t-xs muted">출석 1코인(자동) · 축복기도문 3코인(한 달 3번) · 말씀 암송 2코인(한 달 2번). 칸을 누르면 바로 저장됩니다. 출석 탭의 +1 버튼으로도 체크할 수 있습니다. 옆으로 밀면 1월부터 볼 수 있습니다.</p>
-        <div className="card tablewrap tc-wrap year-wrap" ref={(el) => { if (el && !el.dataset.scrolled) { el.dataset.scrolled = "1"; el.scrollLeft = el.scrollWidth; } }}>
+        <div className="card tablewrap tc-wrap year-wrap" ref={(el) => {
+          // 처음 열 때 이번 달 첫 칸이 이름 칸 바로 옆에 오게
+          if (!el || el.dataset.scrolled) return;
+          const th = el.querySelector<HTMLElement>(`th[data-m="${maxM}"]`);
+          const name = el.querySelector<HTMLElement>("th.stick");
+          if (!th) return;
+          el.dataset.scrolled = "1";
+          el.scrollLeft += th.getBoundingClientRect().left - (name?.getBoundingClientRect().right ?? el.getBoundingClientRect().left);
+        }}>
           {list.length ? <TalentGrid students={list} year={year} months={Array.from({ length: maxM }, (_, i) => i + 1)}totals /> : <p className="empty">담당 반에 학생이 없습니다.</p>}
         </div>
       </div>
