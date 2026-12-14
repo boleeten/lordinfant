@@ -69,7 +69,7 @@ export function TalentCells({ student, month, sundays, first }: { student: Stude
   );
 }
 
-/** 출석 탭: 축복기도문 +1 · 암송 +1 버튼 (그 주일 기준 달에서 센다). 한 달 횟수가 다 차면 누를 때 마지막 기록을 취소할지 묻는다 */
+/** 출석 탭: 축복기도문 +1 · 암송 +1 버튼 (그 주일 기준 달에서 센다). 한 달 횟수가 다 차면 다 찼다고만 알린다 */
 export function TalentQuick({ student, date }: { student: Student; date: string }) {
   const d = useData();
   const month = date.slice(0, 7);
@@ -79,7 +79,6 @@ export function TalentQuick({ student, date }: { student: Student; date: string 
       {(["prayer", "verse"] as const).map((k) => {
         const n = monthCount(d, student.id, k, month);
         const max = TALENT[k].max;
-        const today = (d.talents ?? []).some((r) => r.studentId === student.id && r.kind === k && r.date === date);
         return (
           <button
             key={k}
@@ -89,7 +88,7 @@ export function TalentQuick({ student, date }: { student: Student; date: string 
             aria-label={`${student.name} ${TALENT[k].label} +1, 이번 달 ${n}/${max}`}
             onClick={() => {
               if (n < max) return say(addTalent(student.id, k, date));
-              if (confirm(`${student.name}: ${month.slice(5).replace(/^0/, "")}월 ${TALENT[k].label}은 ${max}번이 다 찼습니다.\n${today ? "이번 주" : "마지막"} 체크를 취소할까요?`)) say(undoTalent(student.id, k, month), "체크를 취소했습니다.");
+              toast(`${month.slice(5).replace(/^0/, "")}월 ${TALENT[k].label}은 ${max}번이 다 찼습니다.`);
             }}
           >
             {k === "prayer" ? "축복기도문" : "암송"} +1<small>{n}/{max}</small>
