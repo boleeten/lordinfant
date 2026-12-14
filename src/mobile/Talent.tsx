@@ -195,7 +195,6 @@ export function TalentPage() {
   const { cls } = useMyClass();
   const cur = currentSunday();
   const year = +cur.slice(0, 4);
-  const [m, setM] = useState(+cur.slice(5, 7));
   const [open, setOpen] = useState<Student | null>(null);
   const list = cls ? roster(d, cls.id) : [];
   const maxM = +cur.slice(5, 7);
@@ -203,17 +202,13 @@ export function TalentPage() {
     <Phone tabs={TEACHER_TABS}>
       <AppBar title="달란트" back right={<ClassPicker />} />
       <div className="mbody">
-        <div className="row between">
-          <button type="button" className="icon-btn" aria-label="이전 달" disabled={m <= 1} onClick={() => setM(m - 1)}><Icon name="left" size={16} /></button>
-          <strong className="t-base b">{year}년 {m}월</strong>
-          <button type="button" className="icon-btn" aria-label="다음 달" disabled={m >= maxM} onClick={() => setM(m + 1)}><Icon name="right" size={16} /></button>
-        </div>
-        <p className="t-xs muted">출석 1코인(자동) · 축복기도문 3코인(한 달 3번) · 말씀 암송 2코인(한 달 2번). 칸을 누르면 바로 저장되고, 이름을 누르면 합계·리셋을 봅니다.</p>
-        <div className="card tablewrap tc-wrap">
-          {list.length ? <TalentGrid students={list} year={year} months={[m]} onOpen={setOpen} /> : <p className="empty">담당 반에 학생이 없습니다.</p>}
+        <strong className="t-base b">{year}년</strong>
+        <p className="t-xs muted">출석 1코인(자동) · 축복기도문 3코인(한 달 3번) · 말씀 암송 2코인(한 달 2번). 칸을 누르면 바로 저장되고, 이름을 누르면 합계·리셋을 봅니다. 옆으로 밀면 1월부터 볼 수 있습니다.</p>
+        <div className="card tablewrap tc-wrap year-wrap" ref={(el) => { if (el && !el.dataset.scrolled) { el.dataset.scrolled = "1"; el.scrollLeft = el.scrollWidth; } }}>
+          {list.length ? <TalentGrid students={list} year={year} months={Array.from({ length: maxM }, (_, i) => i + 1)} onOpen={setOpen} totals /> : <p className="empty">담당 반에 학생이 없습니다.</p>}
         </div>
       </div>
-      {open && <TalentSheet student={open} date={`${year}-${String(m).padStart(2, "0")}-01` > cur ? cur : (sundaysOfMonth(year, m).filter((x) => x <= cur).pop() ?? cur)} onClose={() => setOpen(null)} />}
+      {open && <TalentSheet student={open} date={cur} onClose={() => setOpen(null)} />}
     </Phone>
   );
 }
