@@ -8,6 +8,7 @@ import type { Role } from "./lib/types";
 import { AttendanceCheck } from "./mobile/Attendance";
 import { EntrySelect, ForcedPassword, Login } from "./mobile/Auth";
 import { History } from "./mobile/History";
+import { TalentPage } from "./mobile/Talent";
 import { afterLoginPath, homePath } from "./mobile/Shell";
 import { HeadHome, MyInfo, Notifications, StudentDetail, StudentList, TeacherHome } from "./mobile/Teacher";
 import { Toasts } from "./ui";
@@ -67,6 +68,7 @@ export default function App() {
         <Route path="/t/students" element={T(<StudentList />)} />
         <Route path="/t/students/:id" element={T(<StudentDetail />)} />
         <Route path="/t/history" element={T(<History mode="student" />)} />
+        <Route path="/t/talents" element={T(<TalentPage />)} />
         <Route path="/t/me" element={T(<MyInfo base="/t" />)} />
         <Route path="/t/messages" element={T(<Inbox base="/t" />)} />
         <Route path="/t/messages/:id" element={T(<MessageDetail base="/t" />)} />

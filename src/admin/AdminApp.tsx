@@ -15,6 +15,7 @@ import { Classes, Dashboard, Students, Teachers } from "./Manage";
 import { InstallGuide } from "../ui/InstallGuide";
 import { Notes, StudentAttendance, TeacherAttendance } from "./Records";
 import { Messages } from "./Messages";
+import { Talents } from "./Talents";
 import { QuickCheck } from "./QuickCheck";
 import { Accounts, NotifySettings, Sheets, YearSettings } from "./Settings";
 
@@ -29,6 +30,7 @@ const MENU = [
   ["teachers", "badge", "교사·계정 관리"],
   ["attendance", "calendar", "학생 출결현황"],
   ["notes", "note", "심방노트 관리"],
+  ["talents", "coin", "달란트 현황"],
   ["sheets", "cloud", "Google Sheets"],
   ["notify", "bell", "알림 설정"],
   ["year", "gear", "학년도·운영 설정"],
@@ -321,6 +323,7 @@ export default function AdminApp() {
           <Route path="teachers" element={<Teachers />} />
           <Route path="attendance" element={<StudentAttendance />} />
           <Route path="notes" element={u.roles.includes("super") ? <Notes /> : <Navigate to="/admin" replace />} />
+          <Route path="talents" element={<Talents />} />
           <Route path="sheets" element={<Sheets />} />
           <Route path="notify" element={<NotifySettings />} />
           <Route path="year" element={<YearSettings />} />

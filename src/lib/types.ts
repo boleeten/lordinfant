@@ -166,6 +166,20 @@ export interface Settings {
   lastBackup: string | null;
 }
 
+/** 달란트 (영아부 전용). 출석 코인은 출석 기록으로 계산하고 여기 저장하지 않는다. */
+export type TalentKind = "verse" | "prayer" | "spend" | "bonus";
+export interface Talent {
+  id: string;
+  studentId: string;
+  date: string; // 주일 (사용은 사용한 날)
+  kind: TalentKind;
+  /** 코인 수. 사용(spend)은 음수 */
+  amount: number;
+  memo?: string | null;
+  authorId: string;
+  createdAt: string;
+}
+
 export interface Data {
   version: number;
   users: User[];
@@ -187,6 +201,8 @@ export interface Data {
   /** 심방노트 대화 */
   comments?: NoteComment[];
   receipts?: MessageReceipt[];
+  /** 달란트 체크·사용 기록 */
+  talents?: Talent[];
   settings: Settings;
 }
 

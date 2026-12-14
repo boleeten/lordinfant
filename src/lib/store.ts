@@ -4,10 +4,11 @@ import { buildSeed, TEMP_PASSWORD } from "./seed";
 import { flushWrites, remote, remoteEnabled, toast, type LiveChange } from "./remote";
 import { fmtDot, todayISO } from "./date";
 import { blobToDataUrl } from "./image";
+import { KIND_LABEL, monthCount, TALENT, talentOf, talentYear, type EarnKind } from "./talents";
 import { formatPhone, PARENT_REQUIRED } from "./phone";
-import { attendsClass, type MessageLink, type TeacherMessage, type AppNotification, type AssignKind, type ClassRoom, type Data, type Mark, type Note, type NoteComment, type Role, type Student, type StudentStatus, type User } from "./types";
+import { attendsClass, type MessageLink, type TeacherMessage, type AppNotification, type AssignKind, type ClassRoom, type Data, type Mark, type Note, type NoteComment, type Role, type Student, type StudentStatus, type Talent, type User } from "./types";
 
-const DATA_KEY = "infant-demo-v1";
+const DATA_KEY = "infant-demo-v2";
 const SESSION_KEY = "infant-session";
 
 let data: Data = load();
@@ -1030,6 +1031,7 @@ export async function deleteStudents(ids: string[]): Promise<string | null> {
   data.students = data.students.filter((s) => !gone.has(s.id));
   for (const k of Object.keys(data.studentMarks)) if (gone.has(k.slice(k.indexOf("|") + 1))) delete data.studentMarks[k];
   data.notes = data.notes.filter((n) => !gone.has(n.studentId));
+  data.talents = (data.talents ?? []).filter((t) => !gone.has(t.studentId));
   if (picked.length === 1) {
     const st = picked[0];
     const c = data.classes.find((x) => x.id === st.classId);
@@ -1097,4 +1099,74 @@ export function resetDemo() {
   userId = null;
   localStorage.removeItem(SESSION_KEY);
   emit();
+}
+
+// ───────── 달란트 (영아부 전용, 기획: docs/달란트-기획안.md) ─────────
+/** 달란트를 체크·사용할 수 있는지: 관리자 또는 그 학생 반을 맡은 교사 */
+export function canTalent(studentId: string): boolean {
+  const u = data.users.find((x) => x.id === userId);
+  if (!u?.active) return false;
+  if (u.roles.includes("admin") || u.roles.includes("super")) return true;
+  const s = data.students.find((x) => x.id === studentId);
+  return !!s && data.assignments.some((a) => a.userId === u.id && a.classId === s.classId);
+}
+
+const talentTarget = (studentId: string, date: string) => `${data.students.find((x) => x.id === studentId)?.name ?? "-"} · ${fmtDot(date)}`;
+
+/** 말씀 암송·축복기도문 체크 한 번 */
+export function addTalent(studentId: string, kind: EarnKind, date: string): string | null {
+  if (!canTalent(studentId)) return "이 학생의 달란트를 체크할 권한이 없습니다.";
+  const rule = TALENT[kind];
+  if (monthCount(data, studentId, kind, date.slice(0, 7)) >= rule.max) return `${rule.label}은 한 달에 ${rule.max}번까지입니다.`;
+  const row: Talent = { id: uid(), studentId, date, kind, amount: rule.coin, memo: null, authorId: userId ?? "system", createdAt: now() };
+  data.talents = [...(data.talents ?? []), row];
+  remote.insert("talents", row);
+  audit("달란트", talentTarget(studentId, date), "-", `${rule.label} +${rule.coin}`);
+  emit();
+  return null;
+}
+
+/** 그 달의 체크 한 번을 취소한다 (가장 최근 것부터) */
+export function undoTalent(studentId: string, kind: EarnKind, month: string): string | null {
+  if (!canTalent(studentId)) return "이 학생의 달란트를 고칠 권한이 없습니다.";
+  const list = (data.talents ?? []).filter((r) => r.studentId === studentId && r.kind === kind && r.date.startsWith(month)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  if (!list.length) return null;
+  return removeTalent(list[0].id);
+}
+
+/** 기록 한 줄을 지운다 (체크 취소·사용 취소) */
+export function removeTalent(id: string): string | null {
+  const r = (data.talents ?? []).find((x) => x.id === id);
+  if (!r) return null;
+  if (!canTalent(r.studentId)) return "이 학생의 달란트를 고칠 권한이 없습니다.";
+  data.talents = (data.talents ?? []).filter((x) => x.id !== id);
+  remote.remove("talents", { id });
+  audit("달란트 취소", talentTarget(r.studentId, r.date), `${KIND_LABEL[r.kind]} ${r.amount > 0 ? "+" : ""}${r.amount}`, "취소");
+  emit();
+  return null;
+}
+
+/** 달란트 사용(차감). 그해 남은 코인보다 많이 쓸 수 없다 */
+export function spendTalent(studentId: string, amount: number, memo: string, date: string): string | null {
+  if (!canTalent(studentId)) return "이 학생의 달란트를 사용 처리할 권한이 없습니다.";
+  if (!Number.isInteger(amount) || amount <= 0) return "사용할 코인 수를 1 이상으로 넣어 주세요.";
+  const left = talentOf(talentYear(data, +date.slice(0, 4)), studentId).balance;
+  if (amount > left) return `남은 코인(${left})보다 많이 쓸 수 없습니다.`;
+  const row: Talent = { id: uid(), studentId, date, kind: "spend", amount: -amount, memo: memo.trim() || null, authorId: userId ?? "system", createdAt: now() };
+  data.talents = [...(data.talents ?? []), row];
+  remote.insert("talents", row);
+  audit("달란트 사용", talentTarget(studentId, date), `남은 코인 ${left}`, `-${amount}${row.memo ? ` (${row.memo})` : ""}`);
+  emit();
+  return null;
+}
+
+/** 여러 학생 한꺼번에 사용 처리 (관리자 일괄 차감). 실패한 학생 이름과 이유를 돌려준다 */
+export function spendTalentMany(items: { studentId: string; amount: number }[], memo: string, date: string): string[] {
+  const errors: string[] = [];
+  for (const it of items) {
+    if (!it.amount) continue;
+    const e = spendTalent(it.studentId, it.amount, memo, date);
+    if (e) errors.push(`${data.students.find((s) => s.id === it.studentId)?.name ?? "-"}: ${e}`);
+  }
+  return errors;
 }

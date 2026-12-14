@@ -107,6 +107,14 @@ export function TeacherHome() {
             ))}
           </div>
         )}
+        <Link to="/t/talents" className="card pad row g12" style={{ color: "inherit" }}>
+          <span className="icon-btn soft"><Icon name="coin" /></span>
+          <div className="col g2 grow">
+            <strong className="t-base sb">달란트</strong>
+            <span className="t-xs muted">말씀 암송·축복기도문 체크, 학생별 코인 보기</span>
+          </div>
+          <Icon name="right" size={16} />
+        </Link>
         <div className="row between">
           <h2 className="t-base b">최근 연속 결석 학생</h2>
           <strong className="c-error">{streaks.length}명</strong>

@@ -2,7 +2,7 @@
 // 로그인 아이디는 Supabase Auth의 이메일 `${아이디}@attendance.local` 로 매핑한다.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { defaultSettings } from "./seed";
-import type { Data, Mark, MessageReceipt, NoteComment, TeacherMessage, User } from "./types";
+import type { Data, Mark, MessageReceipt, NoteComment, Talent, TeacherMessage, User } from "./types";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -75,7 +75,7 @@ function hideFor(all: Data, userId: string): Data {
 
 async function loadAll(): Promise<Data> {
   // 표 15개를 한 번에 동시에 요청한다 (예전에는 메세지 표 3개를 나머지가 끝난 뒤에 따로 받았다)
-  const [profiles, classes, assignments, students, sMarks, tMarks, sessions, notes, notifications, notifLogs, audits, settings, messages, receipts, comments] = await Promise.all([
+  const [profiles, classes, assignments, students, sMarks, tMarks, sessions, notes, notifications, notifLogs, audits, settings, messages, receipts, comments, talents] = await Promise.all([
     fetchAll<User>("profiles"),
     fetchAll<Data["classes"][number]>("classes"),
     fetchAll<Data["assignments"][number]>("teacher_assignments"),
@@ -95,6 +95,8 @@ async function loadAll(): Promise<Data> {
     fetchAll<TeacherMessage>("teacher_messages").catch(() => [] as TeacherMessage[]),
     fetchAll<MessageReceipt>("teacher_message_recipients").catch(() => [] as MessageReceipt[]),
     fetchAll<NoteComment>("note_comments").catch(() => [] as NoteComment[]),
+    // 달란트 표가 아직 없으면(SQL 실행 전) 빈 목록
+    fetchAll<Talent>("talents").catch(() => [] as Talent[]),
   ]);
   const desc = <T,>(list: T[], k: keyof T) => list.sort((a, b) => String(b[k]).localeCompare(String(a[k])));
   return {
@@ -113,6 +115,7 @@ async function loadAll(): Promise<Data> {
     messages: desc(messages, "createdAt").map((m) => ({ ...m, images: m.images ?? [], links: m.links ?? [] })),
     receipts,
     comments: comments.sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    talents,
     settings: { ...defaultSettings(), ...(settings[0]?.data ?? {}) },
   };
 }

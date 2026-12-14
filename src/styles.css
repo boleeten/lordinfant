@@ -697,3 +697,19 @@ table.tbl { width: 100%; border-collapse: collapse; }
   .qc-class { flex: none; width: 96px; min-height: 76px; justify-content: center; gap: 4px; padding: 12px; }
   .qc-class strong, .qc-class span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* 달란트 (영아부) */
+.tl-row { display: flex; align-items: center; gap: 10px; min-height: 52px; border-bottom: 1px solid var(--border); }
+.tl-row:last-child { border-bottom: 0; }
+.tl-btn { width: 36px; height: 36px; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 1px var(--border); display: inline-flex; align-items: center; justify-content: center; color: var(--text); flex: none; }
+.tl-btn:disabled { opacity: .35; }
+.tl-n { min-width: 40px; text-align: center; }
+.tl-coin { min-width: 56px; text-align: right; color: var(--muted); font-size: 13px; }
+.tl-sum { padding: 4px 2px; }
+.tl-left { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 2px; }
+.tl-log { gap: 8px; max-height: 220px; overflow: auto; }
+.tl-head { padding: 10px 16px; }
+.tl-item { padding: 10px 16px; width: 100%; background: none; border-top: 1px solid var(--border); color: inherit; }
+.tl-c { width: 48px; text-align: right; flex: none; }
+.tl-grid td.mon, .tl-grid th.mon { text-align: right; min-width: 44px; }
+.tl-grid .sum { font-weight: 700; background: var(--surface-2, #faf7f0); }

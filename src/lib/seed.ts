@@ -2,7 +2,7 @@
 import { addWeeks, currentSunday, sundaysOfYear, ym } from "./date";
 import { classLong, classShort, DEPT, GRADES, GROUPS } from "../config/dept";
 
-import type { Assignment, ClassRoom, Data, Mark, Role, Student, User } from "./types";
+import type { Assignment, ClassRoom, Data, Mark, Role, Student, Talent, User } from "./types";
 
 export const DEMO_PASSWORD = "demo1234";
 export const TEMP_PASSWORD = "temp1234";
@@ -238,6 +238,33 @@ export function buildSeed(): Data {
     { messageId: "msg1", userId: jang.id, readAt: null },
   ];
 
+  // ── 달란트 (영아부): 주일마다 일부 학생이 암송·기도문 체크, 6월·11월에 달란트 시장에서 사용 ──
+  const talents: Talent[] = [];
+  let tid = 1;
+  const tCount = new Map<string, number>();
+  const inYear = sundays.filter((dt) => dt.startsWith(String(year)));
+  for (const dt of inYear) {
+    for (const s of students) {
+      if (s.status !== "등록" || studentMarks[`${dt}|${s.id}`] !== "P") continue;
+      const homeroom = assignments.find((a) => a.classId === s.classId && a.kind === "담임")?.userId ?? "u_pastor_han";
+      for (const [kind, coin, max, p] of [["verse", 2, 2, 0.3], ["prayer", 3, 3, 0.35]] as const) {
+        const k = `${s.id}|${kind}|${dt.slice(0, 7)}`;
+        if ((tCount.get(k) ?? 0) >= max || r() > p) continue;
+        tCount.set(k, (tCount.get(k) ?? 0) + 1);
+        talents.push({ id: `t${tid++}`, studentId: s.id, date: dt, kind, amount: coin, memo: null, authorId: homeroom, createdAt: at(dt, "12:30") });
+      }
+    }
+    if (dt.slice(5, 7) === "06" || dt.slice(5, 7) === "11") {
+      if (talents.some((t) => t.kind === "spend" && t.date.slice(0, 7) === dt.slice(0, 7))) continue;
+      for (const s of students.filter((x) => x.status === "등록")) {
+        const earned = talents.filter((t) => t.studentId === s.id && t.amount > 0).reduce((a, t) => a + t.amount, 0) + Object.entries(studentMarks).filter(([k, m]) => m === "P" && k.endsWith(`|${s.id}`) && k.startsWith(String(year)) && k <= dt).length;
+        const spentSoFar = -talents.filter((t) => t.studentId === s.id && t.amount < 0).reduce((a, t) => a + t.amount, 0);
+        const amt = Math.min(earned - spentSoFar, 10 + Math.floor(r() * 15));
+        if (amt > 0) talents.push({ id: `t${tid++}`, studentId: s.id, date: dt, kind: "spend", amount: -amt, memo: `${+dt.slice(5, 7)}월 달란트 시장`, authorId: "u_admin_lee01", createdAt: at(dt, "13:30") });
+      }
+    }
+  }
+
   return {
     version: 1,
     users,
@@ -253,6 +280,7 @@ export function buildSeed(): Data {
     audits,
     messages,
     receipts,
+    talents,
     settings: defaultSettings(year),
   };
 }

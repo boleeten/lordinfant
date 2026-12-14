@@ -7,6 +7,7 @@ import { addNote, saveSession, setStudentMark, setTeacherMark, updateNote, useDa
 import { REASONS, type Student } from "../lib/types";
 import { Allergy, Avatar, Badge, Button, Icon, Note, Sheet, Toggle } from "../ui";
 import { AppBar, ClassPicker, HEAD_TABS, Phone, TEACHER_TABS, useMyClass } from "./Shell";
+import { TalentSheet } from "./Talent";
 
 export function NoteSheet({ student, date, onClose }: { student: Student; date: string; onClose: () => void }) {
   const d = useData();
@@ -85,6 +86,7 @@ export function AttendanceCheck({ mode }: { mode: "student" | "teacher" }) {
   const dates = yearSundays(d);
   const date = dates.includes(params.get("date") ?? "") ? params.get("date")! : currentSunday();
   const [noteFor, setNoteFor] = useState<Student | null>(null);
+  const [talentFor, setTalentFor] = useState<Student | null>(null);
   const isStudent = mode === "student";
   const group = u.group ?? 1;
   const base = isStudent ? "/t" : "/h";
@@ -127,10 +129,16 @@ export function AttendanceCheck({ mode }: { mode: "student" | "teacher" }) {
                     <div className="row g16">
                       <Avatar name={s.name} photo={s.photo} />
                       <div className="col g4 grow" style={{ minWidth: 0 }}><strong className="t-base sb">{s.name}</strong><Allergy text={s.allergy} /></div>
-                      <button type="button" className="link" onClick={() => setNoteFor(s)}>
-                        {hasNote ? "심방노트 수정" : "심방노트 작성"}
-                        <Icon name="right" size={12} stroke={2.2} />
-                      </button>
+                      <div className="col g6" style={{ alignItems: "flex-end" }}>
+                        <button type="button" className="link" onClick={() => setNoteFor(s)}>
+                          {hasNote ? "심방노트 수정" : "심방노트 작성"}
+                          <Icon name="right" size={12} stroke={2.2} />
+                        </button>
+                        <button type="button" className="link" onClick={() => setTalentFor(s)}>
+                          달란트
+                          <Icon name="right" size={12} stroke={2.2} />
+                        </button>
+                      </div>
                     </div>
                     <Toggle value={d.studentMarks[`${date}|${s.id}`]} onChange={(m) => setStudentMark(date, s.id, m)} />
                   </div>
@@ -157,6 +165,7 @@ export function AttendanceCheck({ mode }: { mode: "student" | "teacher" }) {
         </div>
       </div>
       {noteFor && <NoteSheet student={noteFor} date={date} onClose={() => setNoteFor(null)} />}
+      {talentFor && <TalentSheet student={talentFor} date={date} onClose={() => setTalentFor(null)} />}
     </Phone>
   );
 }
