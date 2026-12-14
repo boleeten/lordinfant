@@ -6,8 +6,9 @@ import { attendingStudents, download, homeroomName, toCSV } from "../lib/stats";
 import { classLabel, classShort, spendTalentMany, useData } from "../lib/store";
 import { talentOf, talentYear, TALENT, type TalentYear } from "../lib/talents";
 import type { Student } from "../lib/types";
-import { Button, Icon, Modal } from "../ui";
-import { TalentSheet } from "../mobile/Talent";
+import { Button, Icon, Modal, Seg } from "../ui";
+import { TalentCells, TalentHead, TalentSheet } from "../mobile/Talent";
+import { sundaysOfMonth } from "../lib/date";
 import { Page } from "./AdminApp";
 import { classOf, Kpi, SelectBox } from "./Manage";
 
@@ -29,6 +30,10 @@ export function Talents() {
   const [sort, setSort] = useState<SortKey>("name");
   const [open, setOpen] = useState<Student | null>(null);
   const [bulk, setBulk] = useState(false);
+  const [view, setView] = useState<"month" | "year">("month");
+  const [mon, setMon] = useState(+currentSunday().slice(5, 7));
+  const monthKey = `${year}-${String(mon).padStart(2, "0")}`;
+  const monSundays = sundaysOfMonth(year, mon).filter((x) => x <= currentSunday());
   const map = useMemo(() => talentYear(d, year), [d, year]);
 
   const rows = attendingStudents(d)
@@ -63,7 +68,9 @@ export function Talents() {
       <section className="panel">
         <div className="row between wrap g8">
           <div className="filters">
+            <Seg value={view} options={[["month", "월별 체크표"], ["year", "연간 합계"]] as const} onChange={setView} />
             <SelectBox label="연도" value={String(year)} onChange={(v) => setYear(+v)}>{years.map((y) => <option key={y} value={y}>{y}년</option>)}</SelectBox>
+            {view === "month" && <SelectBox label="월" value={String(mon)} onChange={(v) => setMon(+v)}>{MONTHS.map((m) => <option key={m} value={m + 1}>{m + 1}월</option>)}</SelectBox>}
             <SelectBox label="반" value={classId} onChange={setClassId}><option value="">반: 전체</option>{d.classes.map((c) => <option key={c.id} value={c.id}>{classLabel(c)}</option>)}</SelectBox>
             <label className="input m" style={{ width: 180 }}><Icon name="search" size={16} /><input placeholder="학생 이름" value={q} onChange={(e) => setQ(e.target.value)} aria-label="학생 이름 검색" /></label>
           </div>
@@ -73,6 +80,32 @@ export function Talents() {
           </div>
         </div>
         <span className="t-xs muted">상반기·하반기·전체는 모은 코인만 셉니다(시상 기준). 남은 코인은 해마다 0에서 시작합니다. 머리글을 누르면 많은 순으로 정렬되고, 학생 줄을 누르면 체크·사용·내역을 고칠 수 있습니다.</span>
+        {view === "month" && (
+          <div className="tablewrap year-wrap">
+            <table className="tbl year-grid tl-grid tc-tbl">
+              <thead>
+                <tr>
+                  <th className="stick s1" style={{ cursor: "pointer" }} onClick={() => setSort("name")}>학생 · 반</th>
+                  <TalentHead sundays={monSundays} />
+                  <th className="tc-h tc-sep">{mon}월 코인</th>
+                  <th className="tc-h">남은 코인</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ s, t, c }) => (
+                  <tr key={s.id}>
+                    <td className="stick s1" style={{ cursor: "pointer" }} onClick={() => setOpen(s)}><span className="col g2"><strong className="sb ellipsis">{s.name}</strong><span className="t-xs muted ellipsis">{c ? classShort(c) : "반 미배정"}</span></span></td>
+                    <TalentCells student={s} month={monthKey} sundays={monSundays} />
+                    <td className="tc tc-sep num sb">{t.months[mon - 1]}</td>
+                    <td className="tc num sb c-primary">{t.balance}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {rows.length === 0 && <p className="empty">조건에 맞는 학생이 없습니다.</p>}
+          </div>
+        )}
+        {view === "year" && (
         <div className="tablewrap year-wrap">
           <table className="tbl year-grid tl-grid">
             <thead>
@@ -109,6 +142,7 @@ export function Talents() {
           </table>
           {rows.length === 0 && <p className="empty">조건에 맞는 학생이 없습니다.</p>}
         </div>
+        )}
       </section>
       {open && <TalentSheet student={open} date={year === thisYear ? currentSunday() : `${year}-12-31`} onClose={() => setOpen(null)} />}
       {bulk && <BulkSpend year={year} onClose={() => setBulk(false)} />}

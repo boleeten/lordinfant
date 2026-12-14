@@ -1,9 +1,9 @@
 // 달란트 (영아부 전용). 기획: docs/달란트-기획안.md
 import { useMemo, useState } from "react";
-import { currentSunday, fmtDot, todayISO } from "../lib/date";
+import { addWeeks, currentSunday, fmtDot, fmtMD, sundaysOfMonth, todayISO } from "../lib/date";
 import { toast } from "../lib/remote";
 import { roster } from "../lib/stats";
-import { addTalent, canTalent, removeTalent, spendTalent, undoTalent, useData } from "../lib/store";
+import { addTalent, canTalent, classShort, removeTalent, spendTalent, undoTalent, useData } from "../lib/store";
 import { KIND_LABEL, monthCount, TALENT, talentHistory, talentOf, talentYear, type EarnKind } from "../lib/talents";
 import type { Student } from "../lib/types";
 import { Avatar, Button, Icon, Sheet } from "../ui";
@@ -11,12 +11,77 @@ import { AppBar, ClassPicker, Phone, TEACHER_TABS, useMyClass } from "./Shell";
 
 const say = (e: string | null, ok?: string) => (e ? toast(e, "error") : ok && toast(ok));
 
+/** 그 달 체크를 넣을 날짜: 이번 주일이 그 달이면 이번 주일, 아니면 그 달의 마지막 주일(오늘 이전) */
+export function talentDateFor(month: string): string {
+  const cur = currentSunday();
+  if (cur.startsWith(month)) return cur;
+  const list = sundaysOfMonth(+month.slice(0, 4), +month.slice(5, 7)).filter((x) => x <= cur);
+  return list[list.length - 1] ?? `${month}-01`;
+}
+
+/** 표 머리글: 출석(주일별) | 축복1~3 | 암송1~2 */
+export function TalentHead({ sundays }: { sundays: string[] }) {
+  return (
+    <>
+      {sundays.map((dt) => <th key={dt} className="tc-h">출석<span className="t-xs muted">{fmtMD(dt)}</span></th>)}
+      {Array.from({ length: TALENT.prayer.max }, (_, i) => <th key={`p${i}`} className={`tc-h ${i === 0 ? "tc-sep" : ""}`}>축복{i + 1}</th>)}
+      {Array.from({ length: TALENT.verse.max }, (_, i) => <th key={`v${i}`} className={`tc-h ${i === 0 ? "tc-sep" : ""}`}>암송{i + 1}</th>)}
+    </>
+  );
+}
+
+/** 학생 한 명의 한 달 체크 칸들. 출석은 출석 기록을 그대로 보여 주고(자동), 축복·암송은 눌러서 체크한다 */
+export function TalentCells({ student, month, sundays }: { student: Student; month: string; sundays: string[] }) {
+  const d = useData();
+  const can = canTalent(student.id);
+  const box = (kind: EarnKind, i: number) => {
+    const n = monthCount(d, student.id, kind, month);
+    const on = i < n;
+    const label = `${TALENT[kind].label} ${i + 1}`;
+    return (
+      <td key={`${kind}${i}`} className={`tc ${i === 0 ? "tc-sep" : ""}`}>
+        <button
+          type="button"
+          className={`tc-box ${on ? "on" : ""}`}
+          aria-pressed={on}
+          aria-label={`${student.name} ${label}`}
+          disabled={!can || (!on && i > n)}
+          onClick={() => say(on ? undoTalent(student.id, kind, month) : addTalent(student.id, kind, talentDateFor(month)))}
+        >
+          {on && <Icon name="check" size={16} stroke={3} />}
+        </button>
+      </td>
+    );
+  };
+  return (
+    <>
+      {sundays.map((dt) => {
+        const p = d.studentMarks[`${dt}|${student.id}`] === "P";
+        return (
+          <td key={dt} className="tc">
+            <span className={`tc-box auto ${p ? "on" : ""}`} title="출석체크하면 자동으로 체크됩니다">{p && <Icon name="check" size={16} stroke={3} />}</span>
+          </td>
+        );
+      })}
+      {Array.from({ length: TALENT.prayer.max }, (_, i) => box("prayer", i))}
+      {Array.from({ length: TALENT.verse.max }, (_, i) => box("verse", i))}
+    </>
+  );
+}
+
 /** 학생 한 명의 달란트 레이어. date: 체크할 주일 (그 달 기준으로 센다) */
+function classShortOf(st: Student) {
+  const c = useData().classes.find((x) => x.id === st.classId);
+  return c ? classShort(c) : "";
+}
+
 export function TalentSheet({ student, date, onClose }: { student: Student; date: string; onClose: () => void }) {
   const d = useData();
   const year = +date.slice(0, 4);
-  const month = date.slice(0, 7);
-  const m = +date.slice(5, 7) - 1;
+  const [month, setMonth] = useState(date.slice(0, 7));
+  const m = +month.slice(5, 7) - 1;
+  const mi = m;
+  const sundays = sundaysOfMonth(year, m + 1).filter((x) => x <= currentSunday());
   const t = talentOf(useMemo(() => talentYear(d, year), [d, year]), student.id);
   const can = canTalent(student.id);
   const [spending, setSpending] = useState(false);
@@ -26,41 +91,29 @@ export function TalentSheet({ student, date, onClose }: { student: Student; date
   const log = talentHistory(d, student.id, year);
   const half = m < 6 ? "상반기" : "하반기";
 
-  const Stepper = ({ kind }: { kind: EarnKind }) => {
-    const n = monthCount(d, student.id, kind, month);
-    const rule = TALENT[kind];
-    return (
-      <div className="tl-row">
-        <span className="sb grow">{rule.label}</span>
-        <button type="button" className="tl-btn" aria-label={`${rule.label} 한 번 취소`} disabled={!can || n === 0} onClick={() => say(undoTalent(student.id, kind, month))}><Icon name="minus" size={16} stroke={2.4} /></button>
-        <strong className="tl-n num">{n}<span className="t-xs muted"> /{rule.max}</span></strong>
-        <button type="button" className="tl-btn" aria-label={`${rule.label} 체크`} disabled={!can || n >= rule.max} onClick={() => say(addTalent(student.id, kind, date))}><Icon name="plus" size={16} stroke={2.4} /></button>
-        <span className="tl-coin num">{n * rule.coin}코인</span>
-      </div>
-    );
-  };
-
   return (
     <Sheet onClose={onClose}>
       <div className="row g12">
         <Avatar name={student.name} photo={student.photo} />
         <div className="col g2 grow">
           <strong className="t-lg b">{student.name} 달란트</strong>
-          <span className="muted">{+date.slice(5, 7)}월 · {fmtDot(date)} 주일 기준</span>
+          <span className="muted">{classShortOf(student)}</span>
         </div>
       </div>
-      <div className="card col" style={{ padding: "4px 14px" }}>
-        <div className="tl-row">
-          <span className="sb grow">출석</span>
-          <span className="t-xs muted">출석체크하면 자동</span>
-          <strong className="tl-n num">{t.attend[m]}<span className="t-xs muted">회</span></strong>
-          <span className="tl-coin num">{t.attend[m] * TALENT.attend}코인</span>
-        </div>
-        <Stepper kind="verse" />
-        <Stepper kind="prayer" />
+      <div className="row between">
+        <button type="button" className="icon-btn" aria-label="이전 달" disabled={mi === 0} onClick={() => setMonth(`${year}-${String(mi).padStart(2, "0")}`)}><Icon name="left" size={16} /></button>
+        <strong className="t-base b">{year}년 {mi + 1}월</strong>
+        <button type="button" className="icon-btn" aria-label="다음 달" disabled={mi >= 11 || `${year}-${String(mi + 2).padStart(2, "0")}` > currentSunday().slice(0, 7)} onClick={() => setMonth(`${year}-${String(mi + 2).padStart(2, "0")}`)}><Icon name="right" size={16} /></button>
       </div>
+      <div className="tablewrap tc-wrap">
+        <table className="tc-tbl">
+          <thead><tr><TalentHead sundays={sundays} /></tr></thead>
+          <tbody><tr><TalentCells student={student} month={month} sundays={sundays} /></tr></tbody>
+        </table>
+      </div>
+      <p className="t-xs muted">출석 {TALENT.attend}코인은 출석체크하면 자동 · 축복기도문 {TALENT.prayer.coin}코인(한 달 {TALENT.prayer.max}번) · 말씀 암송 {TALENT.verse.coin}코인(한 달 {TALENT.verse.max}번). 칸을 누르면 바로 저장됩니다.</p>
       <div className="col g6 tl-sum">
-        <div className="row between"><span>이번 달 모은 코인</span><strong className="num">{t.months[m]}</strong></div>
+        <div className="row between"><span>{m + 1}월 모은 코인</span><strong className="num">{t.months[m]}</strong></div>
         <div className="row between"><span>{half} 모은 코인 <span className="t-xs muted">시상 기준</span></span><strong className="num">{m < 6 ? t.first : t.second}</strong></div>
         <div className="row between"><span>{year}년 모은 코인</span><strong className="num">{t.total}</strong></div>
         <div className="row between"><span>쓴 코인</span><strong className="num">{t.spent ? `-${t.spent}` : 0}</strong></div>
@@ -108,7 +161,7 @@ export function TalentSheet({ student, date, onClose }: { student: Student; date
           ))}
         </div>
       )}
-      <p className="row g6 t-xs muted"><Icon name="lock" size={14} />달란트는 담당 교사와 관리자만 볼 수 있습니다. 누르면 바로 저장됩니다.</p>
+      <p className="row g6 t-xs muted"><Icon name="lock" size={14} />달란트는 담당 교사와 관리자만 볼 수 있습니다.</p>
     </Sheet>
   );
 }
@@ -150,5 +203,39 @@ export function TalentPage() {
       </div>
       {open && <TalentSheet student={open} date={date} onClose={() => setOpen(null)} />}
     </Phone>
+  );
+}
+
+/** 학생 상세: 최근 달란트 기록 (최근 출석 기록처럼 최근 6주일 + 합계) */
+export function RecentTalents({ student, onOpen }: { student: Student; onOpen: () => void }) {
+  const d = useData();
+  const cur = currentSunday();
+  const year = +cur.slice(0, 4);
+  const t = talentOf(useMemo(() => talentYear(d, year), [d, year]), student.id);
+  const dates = Array.from({ length: 6 }, (_, i) => addWeeks(cur, i - 5)).filter((x) => x.startsWith(String(year)));
+  const coinsOn = (dt: string) => {
+    const p = d.studentMarks[`${dt}|${student.id}`] === "P" ? TALENT.attend : 0;
+    return p + (d.talents ?? []).filter((r) => r.studentId === student.id && r.date === dt && r.amount > 0).reduce((a, r) => a + r.amount, 0);
+  };
+  const half = +cur.slice(5, 7) <= 6;
+  return (
+    <button type="button" className="card pad col g12" style={{ color: "inherit", textAlign: "left" }} onClick={onOpen}>
+      <div className="row between" style={{ width: "100%" }}>
+        {dates.map((dt) => {
+          const n = coinsOn(dt);
+          return (
+            <div key={dt} className="col center g8">
+              <span className="t-xs muted">{fmtMD(dt)}</span>
+              <strong className={`num ${n ? "c-primary" : "muted"}`}>{n ? `+${n}` : "-"}</strong>
+            </div>
+          );
+        })}
+      </div>
+      <div className="row between t-sm" style={{ width: "100%", borderTop: "1px solid var(--border)", paddingTop: 10 }}>
+        <span>{half ? "상반기" : "하반기"} <strong className="num">{half ? t.first : t.second}</strong></span>
+        <span>올해 <strong className="num">{t.total}</strong></span>
+        <span>남은 코인 <strong className="num c-primary">{t.balance}</strong></span>
+      </div>
+    </button>
   );
 }

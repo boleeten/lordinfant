@@ -129,18 +129,12 @@ export function AttendanceCheck({ mode }: { mode: "student" | "teacher" }) {
                     <div className="row g16">
                       <Avatar name={s.name} photo={s.photo} />
                       <div className="col g4 grow" style={{ minWidth: 0 }}><strong className="t-base sb">{s.name}</strong><Allergy text={s.allergy} /></div>
-                      <div className="col g6" style={{ alignItems: "flex-end" }}>
-                        <button type="button" className="link" onClick={() => setNoteFor(s)}>
-                          {hasNote ? "심방노트 수정" : "심방노트 작성"}
-                          <Icon name="right" size={12} stroke={2.2} />
-                        </button>
-                        <button type="button" className="link" onClick={() => setTalentFor(s)}>
-                          달란트
-                          <Icon name="right" size={12} stroke={2.2} />
-                        </button>
-                      </div>
                     </div>
                     <Toggle value={d.studentMarks[`${date}|${s.id}`]} onChange={(m) => setStudentMark(date, s.id, m)} />
+                    <div className="att-actions">
+                      <Button variant="outline" size="s" onClick={() => setNoteFor(s)}><Icon name="note" size={14} />{hasNote ? "심방노트 수정" : "심방노트 작성"}</Button>
+                      <Button variant="outline" size="s" onClick={() => setTalentFor(s)}><Icon name="coin" size={14} />달란트</Button>
+                    </div>
                   </div>
                 );
               })

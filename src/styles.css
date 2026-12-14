@@ -716,3 +716,17 @@ table.tbl { width: 100%; border-collapse: collapse; }
 /* 달란트 표는 머리글이 한 줄이라 맨 위(0)에 붙인다 (학생 출결현황은 월 줄이 있어 29px) */
 .tl-grid thead tr:last-child th { top: 0; }
 .tl-grid tbody td.sum { position: relative; z-index: 0; }
+/* 달란트 체크표: 날짜·항목별 체크 칸 */
+.tc-wrap { overflow-x: auto; }
+.tc-tbl { border-collapse: collapse; width: 100%; }
+.tc-h { font-size: 12px; font-weight: 700; padding: 6px 4px; background: var(--primary-soft, #f6ecd8); white-space: nowrap; text-align: center; }
+.tc-h .t-xs { display: block; font-weight: 500; }
+.tc { text-align: center; padding: 6px 4px; border-top: 1px solid var(--border); }
+.tc-sep { box-shadow: inset 1px 0 0 var(--border); }
+.tc-box { width: 30px; height: 30px; border-radius: 7px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--border-strong, #b8b2a7); display: inline-flex; align-items: center; justify-content: center; color: #fff; vertical-align: middle; }
+.tc-box.on { background: var(--primary); box-shadow: none; }
+.tc-box.auto { opacity: .85; }
+.tc-box.auto.on { background: var(--secondary, #8a8a8a); }
+button.tc-box:disabled { opacity: .35; }
+.att-actions { display: flex; gap: 8px; }
+.att-actions .btn { flex: 1; }
