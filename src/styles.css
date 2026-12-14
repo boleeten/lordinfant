@@ -741,3 +741,11 @@ button.tc-box:disabled { opacity: .35; }
 .tc-tbl .tc-h { padding: 8px 4px; font-size: 11px; font-weight: 600; }
 .tc-tbl .tc-box { width: 24px; height: 24px; border-radius: 12px; }
 .tc-tbl .tc-box.auto.on { background: var(--success); opacity: 1; }
+/* 출석 탭: 출석 · 결석 · 축복기도문 +1 · 암송 +1 한 줄 */
+.att-row { display: flex; gap: 6px; }
+.att-row .toggle { flex: 2; gap: 6px; }
+.att-row .toggle button { min-width: 0; }
+.tq { flex: 1.2; min-width: 0; height: 38px; border-radius: 10px; font-weight: 600; font-size: 13px; color: var(--muted); background: #fff; box-shadow: inset 0 0 0 1px var(--border); display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; white-space: nowrap; }
+.tq small { font-size: 10px; font-weight: 500; opacity: .8; }
+.tq.on { background: var(--primary-soft); color: var(--primary-text, var(--primary)); box-shadow: inset 0 0 0 1px var(--primary); }
+.tq:disabled { opacity: .5; }

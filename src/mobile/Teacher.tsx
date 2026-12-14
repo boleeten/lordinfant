@@ -9,7 +9,7 @@ import type { Gender, Student } from "../lib/types";
 import { Allergy, Avatar, Badge, Button, Icon, MarkDot, Note, Progress, Sheet } from "../ui";
 import { PhotoCropper, photoKB } from "../ui/PhotoCropper";
 import { NoteSheet } from "./Attendance";
-import { RecentTalents, TalentSheet } from "./Talent";
+import { RecentTalents } from "./Talent";
 import { PasswordForm } from "./Auth";
 import { InboxMenuRow, MessagePopup } from "./Messages";
 import { visibleNotifications } from "../lib/messages";
@@ -296,7 +296,6 @@ export function StudentDetail() {
   const { id } = useParams();
   const file = useRef<HTMLInputElement>(null);
   const [noteFor, setNoteFor] = useState<Student | null>(null);
-  const [talentFor, setTalentFor] = useState<Student | null>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [edit, setEdit] = useState<StudentInfo | null>(null);
   const s = d.students.find((x) => x.id === id);
@@ -409,11 +408,8 @@ export function StudentDetail() {
             </div>
           ))}
         </div>
-        <div className="row between">
-          <h2 className="t-base b">최근 달란트 기록</h2>
-          <Button variant="secondary" size="s" onClick={() => setTalentFor(s)}>달란트 체크</Button>
-        </div>
-        <RecentTalents student={s} onOpen={() => setTalentFor(s)} />
+        <h2 className="t-base b">최근 달란트 기록</h2>
+        <RecentTalents student={s} />
         <div className="row between">
           <h2 className="t-base b">심방노트</h2>
           <Button variant="secondary" size="s" onClick={() => setNoteFor(s)}>노트 작성</Button>
@@ -436,7 +432,6 @@ export function StudentDetail() {
         })}
       </div>
       {noteFor && <NoteSheet student={noteFor} date={cur} onClose={() => setNoteFor(null)} />}
-      {talentFor && <TalentSheet student={talentFor} date={cur} onClose={() => setTalentFor(null)} />}
       {edit && (
         <Sheet onClose={() => setEdit(null)}>
           <h2 className="t-lg b">{s.name} 정보 수정</h2>

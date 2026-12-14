@@ -1180,8 +1180,9 @@ export function halfReset(studentId: string, year: number, half: 1 | 2): number 
 }
 
 /** 상반기·하반기 리셋: 그 반기에 모은 코인을 0으로 만든다 (시상 합계는 그대로 남는다) */
+const isTalentAdmin = () => !!data.users.find((x) => x.id === userId && x.active && (x.roles.includes("admin") || x.roles.includes("super")));
 export function resetTalentHalf(studentId: string, year: number, half: 1 | 2): string | null {
-  if (!canTalent(studentId)) return "이 학생의 달란트를 리셋할 권한이 없습니다.";
+  if (!isTalentAdmin()) return "달란트 리셋은 관리자만 할 수 있습니다.";
   const t = talentOf(talentYear(data, year), studentId);
   const left = (half === 1 ? t.first : t.second) - halfReset(studentId, year, half);
   if (left <= 0) return null;
@@ -1195,6 +1196,7 @@ export function resetTalentHalf(studentId: string, year: number, half: 1 | 2): s
 
 /** 리셋 취소 */
 export function undoTalentReset(studentId: string, year: number, half: 1 | 2): string | null {
+  if (!isTalentAdmin()) return "달란트 리셋은 관리자만 할 수 있습니다.";
   const ids = (data.talents ?? []).filter((r) => r.studentId === studentId && r.kind === "spend" && r.date === resetDate(year, half)).map((r) => r.id);
   for (const id of ids) {
     const e = removeTalent(id);

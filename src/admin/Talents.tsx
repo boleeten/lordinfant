@@ -3,11 +3,11 @@ import { useMemo, useState } from "react";
 import { currentSunday, todayISO } from "../lib/date";
 import { toast } from "../lib/remote";
 import { attendingStudents, download, homeroomName, toCSV } from "../lib/stats";
-import { classLabel, classShort, resetTalentHalf, useData } from "../lib/store";
+import { classLabel, classShort, halfReset, resetTalentHalf, undoTalentReset, useData } from "../lib/store";
 import { talentOf, talentYear, TALENT, type TalentYear } from "../lib/talents";
 import type { Student } from "../lib/types";
 import { Button, Icon, Modal, Seg } from "../ui";
-import { TalentGrid, TalentSheet } from "../mobile/Talent";
+import { TalentGrid } from "../mobile/Talent";
 import { Page } from "./AdminApp";
 import { classOf, Kpi, SelectBox } from "./Manage";
 
@@ -27,7 +27,6 @@ export function Talents() {
   const [classId, setClassId] = useState("");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<SortKey>("name");
-  const [open, setOpen] = useState<Student | null>(null);
   const [bulk, setBulk] = useState(false);
   const [view, setView] = useState<"month" | "year">("month");
   const map = useMemo(() => talentYear(d, year), [d, year]);
@@ -74,10 +73,10 @@ export function Talents() {
             <Button variant="outline" onClick={exportCsv}><Icon name="download" size={16} />Excel 다운로드</Button>
           </div>
         </div>
-        <span className="t-xs muted">상반기·하반기·전체는 모은 코인만 셉니다(시상 기준). "지금" 달란트는 상반기·하반기 리셋을 하면 0이 됩니다. 칸을 누르면 바로 체크되고, 이름을 누르면 합계와 리셋을 봅니다.</span>
+        <span className="t-xs muted">상반기·하반기·전체는 모은 코인만 셉니다(시상 기준). "지금" 달란트는 상반기·하반기 리셋을 하면 0이 됩니다. 칸을 누르면 바로 체크됩니다.</span>
         {view === "month" && (
           <div className="tablewrap year-wrap" ref={(el) => { if (el && !el.dataset.scrolled) { el.dataset.scrolled = "1"; el.scrollLeft = el.scrollWidth; } }}>
-            <TalentGrid students={rows.map((r) => r.s)} year={year} months={Array.from({ length: year === thisYear ? +currentSunday().slice(5, 7) : 12 }, (_, i) => i + 1)} onOpen={setOpen} totals />
+            <TalentGrid students={rows.map((r) => r.s)} year={year} months={Array.from({ length: year === thisYear ? +currentSunday().slice(5, 7) : 12 }, (_, i) => i + 1)} totals />
             {rows.length === 0 && <p className="empty">조건에 맞는 학생이 없습니다.</p>}
           </div>
         )}
@@ -102,7 +101,7 @@ export function Talents() {
                   <td key={m} className="mon num" title={`출석 ${t.attend[m]} · 암송 ${t.verse[m]} · 기도문 ${t.prayer[m]}`}>{t.months[m] || <span className="muted">-</span>}</td>
                 );
                 return (
-                  <tr key={s.id} onClick={() => setOpen(s)} style={{ cursor: "pointer" }}>
+                  <tr key={s.id}>
                     <td className="stick s1"><span className="col g2"><strong className="sb ellipsis">{s.name}</strong><span className="t-xs muted ellipsis">{c ? classShort(c) : "반 미배정"}</span></span></td>
                     {MONTHS.slice(0, 6).map(cell)}
                     <td className="mon num sum">{t.first}</td>
@@ -120,42 +119,41 @@ export function Talents() {
         </div>
         )}
       </section>
-      {open && <TalentSheet student={open} date={year === thisYear ? currentSunday() : `${year}-12-31`} onClose={() => setOpen(null)} />}
-      {bulk && <BulkReset year={year} students={rows.map((r) => r.s)} onClose={() => setBulk(false)} />}
+      {bulk && <BulkReset year={year} onClose={() => setBulk(false)} />}
     </Page>
   );
 }
 
-/** 상반기·하반기 리셋: 보이는 학생(반 고르기·검색 결과) 모두를 한 번에 0으로 */
-function BulkReset({ year, students, onClose }: { year: number; students: Student[]; onClose: () => void }) {
+/** 상반기·하반기 리셋: 관리자만, 부 전체 학생을 한 번에 0으로 (시상용 합계는 남는다). 잘못 눌렀으면 리셋 취소 */
+function BulkReset({ year, onClose }: { year: number; onClose: () => void }) {
+  const d = useData();
   const [half, setHalf] = useState<"1" | "2">(+currentSunday().slice(5, 7) <= 6 && year === +todayISO().slice(0, 4) ? "1" : "2");
   const h = +half as 1 | 2;
   const name = h === 1 ? "상반기" : "하반기";
+  const all = d.students;
+  const done = all.filter((s) => halfReset(s.id, year, h) > 0).length;
+  const run = (undo: boolean) => {
+    if (!confirm(undo ? `${year}년 ${name} 리셋을 모두 취소할까요?` : `전체 학생의 ${year}년 ${name} 달란트를 0으로 리셋할까요?\n(시상용 ${name} 합계는 그대로 남습니다)`)) return;
+    const errors = all.map((s) => (undo ? undoTalentReset(s.id, year, h) : resetTalentHalf(s.id, year, h))).filter(Boolean);
+    if (errors.length) toast(`일부 실패: ${[...new Set(errors)].join(", ")}`, "error");
+    else toast(undo ? `${year}년 ${name} 리셋을 취소했습니다.` : `${year}년 ${name} 달란트를 리셋했습니다.`);
+    onClose();
+  };
   return (
     <Modal
       title="달란트 리셋"
       onClose={onClose}
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>취소</Button>
-          <Button
-            className="grow"
-            disabled={!students.length}
-            onClick={() => {
-              const errors = students.map((s) => resetTalentHalf(s.id, year, h)).filter(Boolean);
-              if (errors.length) toast(`일부 실패: ${errors.join(", ")}`, "error");
-              else toast(`${students.length}명의 ${year}년 ${name} 달란트를 리셋했습니다.`);
-              onClose();
-            }}
-          >
-            {students.length}명 {name} 리셋
-          </Button>
+          {done > 0 ? <Button variant="outline" onClick={() => run(true)}>{name} 리셋 취소</Button> : <Button variant="outline" onClick={onClose}>닫기</Button>}
+          <Button className="grow" disabled={!all.length} onClick={() => run(false)}>전체 {name} 리셋</Button>
         </>
       }
     >
       <div className="col g12">
         <Seg value={half} options={[["1", "상반기 리셋"], ["2", "하반기 리셋"]] as const} onChange={setHalf} />
-        <p className="t-sm">지금 표에 보이는 학생 {students.length}명의 {year}년 {name} 달란트를 0으로 만듭니다. 시상용 {name} 합계는 그대로 남고, 학생 이름을 눌러 한 명씩 리셋을 취소할 수 있습니다.</p>
+        <p className="t-sm">전체 학생의 {year}년 {name} 달란트를 0으로 만듭니다. 상반기·하반기·전체(시상 기준) 합계는 그대로 남고, "지금" 달란트만 0이 됩니다.</p>
+        {done > 0 && <p className="t-sm c-primary">이미 {done}명이 {name} 리셋되어 있습니다. 다시 누르면 그 뒤에 모은 코인만 더 리셋합니다.</p>}
       </div>
     </Modal>
   );
