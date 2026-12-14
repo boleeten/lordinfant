@@ -764,3 +764,16 @@ button.tc-box:disabled { opacity: .35; }
 .img-viewer-stage { overflow: hidden; touch-action: none; }
 .zoom-img { touch-action: none; user-select: none; -webkit-user-drag: none; transition: transform .05s linear; will-change: transform; }
 .img-viewer-hint { position: absolute; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); text-align: center; color: rgba(255,255,255,.6); font-size: 12px; pointer-events: none; }
+/* 사진 메세지 팝업: 제목 없이 사진을 가득 */
+.photo-pop { width: 100%; max-width: 430px; background: #fff; border-radius: 24px 24px 0 0; overflow: hidden; display: flex; flex-direction: column; max-height: 92dvh; }
+.pp-stage { position: relative; overflow: hidden; touch-action: pan-y; }
+.pp-track { display: flex; transition: transform .35s ease; }
+@media (prefers-reduced-motion: reduce) { .pp-track { transition: none; } }
+.pp-slide { flex: 0 0 100%; min-width: 0; min-height: 62dvh; max-height: calc(92dvh - 56px); display: flex; align-items: center; justify-content: center; background: var(--canvas); padding: 0; }
+.pp-slide img { width: 100%; height: 100%; max-height: calc(92dvh - 56px); object-fit: contain; display: block; }
+.pp-text { display: flex; flex-direction: column; gap: 10px; padding: 32px 24px; text-align: left; width: 100%; }
+.pp-count { position: absolute; right: 0; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: rgba(0,0,0,.45); color: #fff; font-size: 14px; border-top-left-radius: 12px; }
+.pp-count button { color: #fff; display: inline-flex; padding: 0 6px 0 0; border-right: 1px solid rgba(255,255,255,.5); }
+.pp-foot { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); font-size: 16px; }
+.pp-foot button { color: var(--muted); padding: 4px 0; }
+.pp-foot button.b { color: var(--text); font-weight: 700; }

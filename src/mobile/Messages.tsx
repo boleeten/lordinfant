@@ -4,7 +4,7 @@ import { fmtDateTimeKo, todayISO } from "../lib/date";
 import { inboxOf, useImageUrls } from "../lib/messages";
 import { deleteMyMessages, markMessageRead, useData, useMe } from "../lib/store";
 import { toast } from "../lib/remote";
-import { Badge, Button, Icon, Sheet } from "../ui";
+import { Badge, Button, Icon, Sheet, useEscape, useScrollLock } from "../ui";
 import { MessageBody } from "../ui/MessageBody";
 import { AppBar, HEAD_TABS, Phone, TEACHER_TABS } from "./Shell";
 
@@ -26,6 +26,24 @@ function setLater(ids: string[]) {
   }
 }
 
+const TODAY_KEY = "ca-msg-today";
+/** 오늘 그만 보기: 오늘 날짜와 함께 메세지 id를 기기에 저장 */
+function todayIds(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(TODAY_KEY) ?? "null") as { date: string; ids: string[] } | null;
+    return v && v.date === todayISO() ? v.ids : [];
+  } catch {
+    return [];
+  }
+}
+function setTodayIds(ids: string[]) {
+  try {
+    localStorage.setItem(TODAY_KEY, JSON.stringify({ date: todayISO(), ids }));
+  } catch {
+    /* 저장이 막혀 있으면 이번 화면에서만 닫는다 */
+  }
+}
+
 const preview = (s: string) => s.replace(/\s+/g, " ").trim();
 const dateOnly = (iso: string) => {
   const d = new Date(iso);
@@ -40,7 +58,7 @@ export function MessagePopup({ base }: { base: Base }) {
   const u = useMe()!;
   const nav = useNavigate();
   const unread = inboxOf(d, u.id).filter((m) => !m.readAt);
-  const [hidden, setHidden] = useState<string[]>(laterIds);
+  const [hidden, setHidden] = useState<string[]>(() => [...laterIds(), ...todayIds()]);
   const show = unread.filter((m) => !hidden.includes(m.id));
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -65,6 +83,38 @@ export function MessagePopup({ base }: { base: Base }) {
     setHidden(ids);
   };
   const open = () => nav(`${base}/messages/${show[cur].id}`);
+  if (tall) {
+    const today = () => {
+      const ids = [...new Set([...todayIds(), ...unread.map((m) => m.id)])];
+      setTodayIds(ids);
+      setHidden((h) => [...new Set([...h, ...ids])]);
+    };
+    return (
+      <PhotoPopup
+        onClose={later}
+        onToday={today}
+        n={n}
+        cur={cur}
+        paused={paused}
+        setPaused={setPaused}
+        go={go}
+        slides={show.map((m) => (
+          <button key={m.id} type="button" className="pp-slide" aria-label={`${m.title} 열기`} onClick={() => nav(`${base}/messages/${m.id}`)}>
+            {m.images[0] ? (
+              urls[m.images[0]] ? <img src={urls[m.images[0]]} alt={m.title} /> : <span className="muted t-sm">사진 불러오는 중…</span>
+            ) : (
+              <span className="pp-text">
+                <Badge tone="error">NEW</Badge>
+                <strong className="t-lg b">{m.title}</strong>
+                <span className="msg-clamp">{m.body ? preview(m.body) : "링크가 있는 메세지입니다."}</span>
+                <span className="t-xs muted">{fmtDateTimeKo(m.createdAt)}</span>
+              </span>
+            )}
+          </button>
+        ))}
+      />
+    );
+  }
   return (
     <Sheet onClose={later} className={tall ? "sheet-tall" : ""}>
       <div className="row g8">
@@ -123,6 +173,40 @@ export function MessagePopup({ base }: { base: Base }) {
         <Button size="l" className="grow" onClick={open}>{show[cur]?.images.length ? "크게 보기" : "자세히 보기"}</Button>
       </div>
     </Sheet>
+  );
+}
+
+/** 사진 메세지 팝업: 제목 없이 사진을 화면 가득, 아래에 오늘 그만 보기 · 닫기 */
+function PhotoPopup({ slides, n, cur, paused, setPaused, go, onClose, onToday }: { slides: React.ReactNode[]; n: number; cur: number; paused: boolean; setPaused: (v: boolean) => void; go: (step: number) => void; onClose: () => void; onToday: () => void }) {
+  useEscape(onClose);
+  useScrollLock();
+  const touchX = useRef<number | null>(null);
+  return (
+    <div className="backdrop" onClick={onClose}>
+      <div className="photo-pop" role="dialog" aria-modal="true" aria-label="새 메세지" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="pp-stage"
+          onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
+          onTouchEnd={(e) => {
+            const dx = touchX.current === null ? 0 : e.changedTouches[0].clientX - touchX.current;
+            touchX.current = null;
+            if (n > 1 && Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
+          }}
+        >
+          <div className="pp-track" style={{ transform: `translateX(-${cur * 100}%)` }}>{slides}</div>
+          {n > 1 && (
+            <div className="pp-count">
+              <button type="button" aria-label={paused ? "자동 넘김 켜기" : "자동 넘김 멈추기"} onClick={() => setPaused(!paused)}><Icon name={paused ? "right" : "pause"} size={14} /></button>
+              <span aria-live="polite"><strong>{cur + 1}</strong> / {n}</span>
+            </div>
+          )}
+        </div>
+        <div className="pp-foot">
+          <button type="button" onClick={onToday}>오늘 그만 보기</button>
+          <button type="button" className="b" onClick={onClose}>닫기</button>
+        </div>
+      </div>
+    </div>
   );
 }
 

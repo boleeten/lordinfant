@@ -17,6 +17,7 @@ const PATHS: Record<string, string> = {
   bell: "M6 16V11a6 6 0 1 1 12 0v5l1.500 2h-15zM10 20.500a2.200 2.200 0 0 0 4 0",
   left: "M15 5l-7 7 7 7",
   right: "M9 5l7 7-7 7",
+  pause: "M9 5v14M15 5v14",
   down: "M5 9l7 7 7-7",
   phone: "M6 3.500h3l1.500 4.500-2 1.500a11 11 0 0 0 6 6l1.500-2 4.500 1.500v3a1.500 1.500 0 0 1-1.500 1.500C10 20.500 3.500 14 3.500 5A1.500 1.500 0 0 1 5 3.500z",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
@@ -196,7 +197,7 @@ export function useScrollLock() {
   }, []);
 }
 
-function useEscape(onClose: () => void) {
+export function useEscape(onClose: () => void) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", h);
