@@ -3,6 +3,14 @@
 import { remote, remoteEnabled } from "./remote";
 
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
+let serverKey: string | null = null;
+/** 서버가 실제로 쓰는 공개키 (환경 변수 VITE_ 값과 달라도 서버 키를 따른다) */
+async function pushKey() {
+  if (serverKey) return serverKey;
+  const r = await remote.api<{ key: string }>("push-reminders", "POST", { publicKey: true });
+  if (typeof r !== "string" && r.key) serverKey = r.key;
+  return serverKey ?? VAPID_PUBLIC_KEY!;
+}
 
 export const pushSupported = () => "serviceWorker" in navigator && "Notification" in window;
 export const pushPermission = (): NotificationPermission | "unsupported" => (pushSupported() ? Notification.permission : "unsupported");
@@ -29,7 +37,7 @@ export async function enablePush(userId: string): Promise<{ ok: boolean; message
   const reg = await navigator.serviceWorker.ready;
   if (remoteEnabled && VAPID_PUBLIC_KEY) {
     try {
-      const key = keyBytes(VAPID_PUBLIC_KEY);
+      const key = keyBytes(await pushKey());
       let sub = await reg.pushManager.getSubscription();
       // 예전 키로 만든 등록이면(다른 키로 서명하면 푸시 서비스가 거절) 지우고 지금 키로 다시 등록한다.
       const old = sub?.options.applicationServerKey;
@@ -51,7 +59,7 @@ export async function enablePush(userId: string): Promise<{ ok: boolean; message
 export async function sendTestNotification(url: string): Promise<{ ok: boolean; message: string }> {
   if (!pushSupported() || Notification.permission !== "granted") return { ok: false, message: "먼저 푸시 알림을 허용해 주세요." };
   if (remoteEnabled && VAPID_PUBLIC_KEY) {
-    const r = await remote.api<{ sent: number }>("push-reminders", "POST", { test: true, url, key: VAPID_PUBLIC_KEY });
+    const r = await remote.api<{ sent: number }>("push-reminders", "POST", { test: true, url, key: await pushKey() });
     if (typeof r === "string") return { ok: false, message: r };
     return { ok: true, message: "서버에서 테스트 알림을 보냈습니다. 몇 초 안에 알림이 오는지 확인해 주세요. 앱을 닫거나 화면을 꺼 두어도 와야 정상입니다." };
   }

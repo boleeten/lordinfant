@@ -52,6 +52,9 @@ export default async function handler(req, res) {
   const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
 
+  // ── 공개키 요청: 앱은 이 값으로 기기를 등록한다 (서버 키와 항상 같게) ──
+  if (body.publicKey) return res.status(200).json({ key: VAPID_PUBLIC_KEY.trim() });
+
   // ── 테스트: 로그인한 본인 기기로만 서버 푸시를 한 번 보낸다 (교사도 가능) ──
   if (body.test) {
     const { data: me } = token ? await sb.auth.getUser(token) : { data: null };
