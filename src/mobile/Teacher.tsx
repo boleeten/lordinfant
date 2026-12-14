@@ -1,0 +1,550 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { addWeeks, currentSunday, todayISO, fmtBirth, fmtDateTimeKo, fmtDot, fmtKo, fmtMD, fmtStamp, sundaysOfMonth, ym } from "../lib/date";
+import { enablePush, pushPermission, sendTestNotification } from "../lib/push";
+import { toast } from "../lib/remote";
+import { classSummary, consecutiveAbsences, monthBirthdays, newFriendsReady, NEW_FRIEND_WEEKS, groupTeachers, personRate, pctText, roster, teacherDuty, teacherSummary, yearSundays } from "../lib/stats";
+import { classLabel, logout, markAllRead, markRead, setPushAllowed, setStudentInfo, setStudentPhoto, type StudentInfo, useData, useMe } from "../lib/store";
+import type { Gender, Student } from "../lib/types";
+import { Allergy, Avatar, Badge, Button, Icon, MarkDot, Note, Progress, Sheet } from "../ui";
+import { PhotoCropper, photoKB } from "../ui/PhotoCropper";
+import { NoteSheet } from "./Attendance";
+import { PasswordForm } from "./Auth";
+import { InboxMenuRow, MessagePopup } from "./Messages";
+import { visibleNotifications } from "../lib/messages";
+import { formatPhone } from "../lib/phone";
+import { noteStatus } from "../lib/notes";
+import { NoteThread } from "../ui/NoteThread";
+import { BUILD_TIME, checkAndReload } from "../lib/update";
+import { DateDial } from "../ui/DateDial";
+import { InstallGuide } from "../ui/InstallGuide";
+import { isStaffOnly } from "../lib/types";
+import { AppBar, ClassPicker, currentTeacherGroup, HEAD_TABS, isAdmin, Phone, setTeacherGroup, TEACHER_TABS, teacherGroups, useMyClass } from "./Shell";
+
+function Bell({ base }: { base: string }) {
+  const d = useData();
+  const u = useMe()!;
+  const unread = visibleNotifications(d, u.id).some((n) => !n.read);
+  return (
+    <Link to={`${base}/notifications`} className="icon-btn bordered" aria-label={unread ? "알림, 읽지 않은 알림 있음" : "알림"}>
+      <Icon name="bell" size={22} />
+      {unread && <span className="dot" />}
+    </Link>
+  );
+}
+
+/** 홈 카드: 위쪽 날짜 다이얼로 지난 주일을 돌려 볼 수 있다 (Figma 199:2349, 113:896) */
+function Hero({ tone, date, dates, onDate, sum, unit, cta, to }: { tone: "teacher" | "head"; date: string; dates: string[]; onDate: (d: string) => void; sum: ReturnType<typeof classSummary>; unit: string; cta: string; to: string }) {
+  const done = sum.total ? Math.round(((sum.p + sum.a) / sum.total) * 100) : 0;
+  const cur = currentSunday();
+  const isCur = date === cur;
+  return (
+    <section className={`hero ${tone}`}>
+      <div className="hero-dial">
+        <DateDial dates={[...dates, addWeeks(dates[dates.length - 1] ?? cur, 1)]} selectable={dates.length} value={date} onChange={onDate} label={(iso) => `${ym(iso).m}월 ${ym(iso).d}일`} />
+      </div>
+      <div className="hero-body">
+        <div className="stat4">
+          <div><strong>{sum.total}</strong><span>{unit}</span></div>
+          <div><strong className="c-success">{sum.p}</strong><span>출석</span></div>
+          <div><strong className="c-error">{sum.a}</strong><span>결석</span></div>
+          <div><strong className="c-neutral">{sum.u}</strong><span>미확인</span></div>
+        </div>
+        <div className="col g8">
+          <div className="row between t-xs"><span className="hero-label">완료율</span><strong>{done}%</strong></div>
+          <Progress value={done} />
+        </div>
+        <Link to={isCur ? to : `${to}?date=${date}`} className="btn secondary l block">{cta}</Link>
+      </div>
+    </section>
+  );
+}
+
+export function TeacherHome() {
+  const d = useData();
+  const u = useMe()!;
+  const { cls } = useMyClass();
+  const [date, setDate] = useState(currentSunday);
+  if (!cls)
+    return (
+      <Phone tabs={TEACHER_TABS}>
+        <AppBar title={`${u.name} 선생님`} right={<Bell base="/t" />} />
+        <div className="mbody"><p className="empty">배정된 담당 반이 없습니다. 관리자에게 문의해 주세요.</p></div>
+        <MessagePopup base="/t" />
+      </Phone>
+    );
+  const dates = yearSundays(d);
+  const kind = d.assignments.find((a) => a.userId === u.id && a.classId === cls.id)?.kind ?? "담임";
+  const streaks = roster(d, cls.id)
+    .map((s) => ({ s, ...consecutiveAbsences(d.studentMarks, s.id, dates) }))
+    .filter((x) => x.count >= 2)
+    .sort((a, b) => b.count - a.count);
+  const today = todayISO();
+  const month = +today.slice(5, 7);
+  const birthdays = monthBirthdays(roster(d, cls.id), month, today);
+  const ready = cls.grade === 0 ? newFriendsReady(d).filter(({ s }) => s.classId === cls.id) : [];
+  return (
+    <Phone tabs={TEACHER_TABS}>
+      <header className="row between" style={{ padding: "12px 20px" }}>
+        <div className="col g2">
+          <span className="muted">{classLabel(cls)} {kind}</span>
+          <h1 className="t-2xl b">{u.name} 선생님</h1>
+        </div>
+        <Bell base="/t" />
+      </header>
+      <div className="mbody">
+        <Hero tone="teacher" date={date} dates={dates} onDate={setDate} sum={classSummary(d, date, cls.id)} unit="전체" cta="출석체크 하기" to="/t/check" />
+        {ready.length > 0 && (
+          <div className="nf-alert col" style={{ alignItems: "stretch", gap: 10 }}>
+            <strong className="sb">반 배정 대상 {ready.length}명</strong>
+            <span className="t-sm">{NEW_FRIEND_WEEKS}주 연속 출석했습니다. 관리자(부장교사)에게 나이에 맞는 반 배정을 요청해 주세요. 단순 방문이면 학생 상세의 '정보 수정'에서 표시해 주세요.</span>
+            {ready.map(({ s, weeks }) => (
+              <Link key={s.id} to={`/t/students/${s.id}`} className="row g10" style={{ color: "inherit" }}>
+                <Avatar name={s.name} photo={s.photo} size={32} />
+                <strong className="sb grow">{s.name}</strong>
+                <span className="t-xs">{weeks}주 연속 출석</span>
+              </Link>
+            ))}
+          </div>
+        )}
+        <div className="row between">
+          <h2 className="t-base b">최근 연속 결석 학생</h2>
+          <strong className="c-error">{streaks.length}명</strong>
+        </div>
+        <div className="card pad col g16">
+          {streaks.length === 0 && <p className="muted" style={{ textAlign: "center" }}>2주 이상 연속으로 결석한 학생이 없습니다.</p>}
+          {streaks.map(({ s, count, lastPresent }) => (
+            <div key={s.id} className="row g12">
+              <Link to={`/t/students/${s.id}`} className="row g12 grow">
+                <Avatar name={s.name} photo={s.photo} />
+                <div className="col g2 grow">
+                  <strong className="t-base sb">{s.name}</strong>
+                  <span className="t-xs muted">{count}주 연속 결석 · 마지막 출석 {lastPresent ? fmtMD(lastPresent) : "기록 없음"}</span>
+                </div>
+              </Link>
+              {(s.motherPhone || s.fatherPhone) && <a className="icon-btn soft" href={`tel:${s.motherPhone || s.fatherPhone}`} aria-label={`${s.name} ${s.motherPhone ? "엄마" : "아빠"}에게 전화`}><Icon name="phone" /></a>}
+            </div>
+          ))}
+        </div>
+        <div className="row between">
+          <h2 className="t-base b">이번 달 생일</h2>
+          <strong className="c-primary">{birthdays.length}명</strong>
+        </div>
+        <div className="card pad col g16">
+          {birthdays.length === 0 && <p className="muted" style={{ textAlign: "center" }}>{month}월에 생일인 학생이 없습니다.</p>}
+          {birthdays.map(({ s, day, isToday }) => (
+            <Link key={s.id} to={`/t/students/${s.id}`} className="row g12">
+              <Avatar name={s.name} photo={s.photo} />
+              <div className="col g2 grow">
+                <strong className="t-base sb">{s.name}</strong>
+                <span className="t-xs muted">{month}월 {day}일 · {fmtBirth(s.birthDate)}</span>
+              </div>
+              {isToday && <Badge tone="error">오늘</Badge>}
+            </Link>
+          ))}
+        </div>
+      </div>
+      <MessagePopup base="/t" />
+    </Phone>
+  );
+}
+
+export function HeadHome() {
+  const d = useData();
+  const u = useMe()!;
+  const g = u.group ?? 1;
+  const [date, setDate] = useState(currentSunday);
+  const dates = yearSundays(d);
+  const pending = groupTeachers(d, g).filter((t) => !d.teacherMarks[`${date}|${t.id}`]);
+  return (
+    <Phone tabs={HEAD_TABS}>
+      <header className="row between" style={{ padding: "12px 20px" }}>
+        <div className="col g2">
+          <span className="muted">{g}부 부장교사</span>
+          <h1 className="t-2xl b">{u.name} 부장님</h1>
+        </div>
+        <Bell base="/h" />
+      </header>
+      <div className="mbody">
+        <Hero tone="head" date={date} dates={dates} onDate={setDate} sum={teacherSummary(d, date, g)} unit="전체 교사" cta="교사 출석체크 하기" to="/h/check" />
+        <Note>부장님 본인과 {g}부 소속 교사의 출석을 체크할 수 있습니다.</Note>
+        <div className="row between">
+          <h2 className="t-base b">미확인 교사</h2>
+          <strong className="muted">{pending.length}명</strong>
+        </div>
+        <div className="card pad col g16">
+          {pending.length === 0 && <p className="muted" style={{ textAlign: "center" }}>모든 교사의 출석을 확인했습니다.</p>}
+          {pending.map((t) => (
+            <div key={t.id} className="row g12">
+              <Avatar name={t.name} size={36} />
+              <div className="col g2 grow">
+                <strong className="sb">{t.name}</strong>
+                <span className="t-xs muted">{g}부 {teacherDuty(d, t)}</span>
+              </div>
+              <Badge>미확인</Badge>
+            </div>
+          ))}
+        </div>
+      </div>
+      <MessagePopup base="/h" />
+    </Phone>
+  );
+}
+
+export function Notifications({ base }: { base: "/t" | "/h" }) {
+  const d = useData();
+  const u = useMe()!;
+  const nav = useNavigate();
+  const mine = visibleNotifications(d, u.id);
+  const group = (label: string, list: typeof mine) =>
+    list.length > 0 && (
+      <>
+        <span className="t-xs sb muted">{label}</span>
+        <div className="card list">
+          {list.map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              className="row g12"
+              style={{ padding: 16, alignItems: "flex-start", textAlign: "left", width: "100%" }}
+              onClick={() => {
+                markRead(n.id);
+                nav(n.link ?? `${base}/check?date=${n.date}`);
+              }}
+            >
+              <span className="icon-btn" style={{ width: 40, height: 40, borderRadius: 20, background: n.read ? "var(--soft)" : n.kind === "reply" || n.kind === "message" ? "var(--soft)" : "var(--error-soft)", color: n.read ? "var(--text)" : n.kind === "reply" || n.kind === "message" ? "var(--primary-text)" : "var(--error-text)" }}>
+                <Icon name={n.kind === "reply" ? "note" : n.kind === "message" ? "mail" : "bell"} />
+              </span>
+              <span className="col g4 grow">
+                <span className="row g6">
+                  <strong className="sb grow">{n.title}</strong>
+                  {!n.read && <i style={{ width: 8, height: 8, borderRadius: 4, background: "var(--error)" }} aria-label="안 읽음" />}
+                </span>
+                <span className={n.read ? "muted" : ""} style={{ lineHeight: 1.4 }}>{n.body}</span>
+                <span className="t-xs muted">{fmtDateTimeKo(n.createdAt)}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </>
+    );
+  return (
+    <Phone>
+      <AppBar back title="알림" right={<button type="button" className="sb c-primary" onClick={markAllRead}>모두 읽음</button>} />
+      <div className="mbody" style={{ gap: 12 }}>
+        {mine.length === 0 && <p className="empty">받은 알림이 없습니다.</p>}
+        {group("새 알림", mine.filter((n) => !n.read))}
+        {group("지난 알림", mine.filter((n) => n.read))}
+        <p className="row g6 t-xs muted"><Icon name="info" size={14} />출석 알림은 해당 주일 {base === "/h" ? "교사 " : ""}출석체크 화면으로, 심방 답변 알림은 그 학생의 심방노트로, 새 메세지 알림은 그 메세지로 이동합니다.</p>
+      </div>
+    </Phone>
+  );
+}
+
+export function StudentList() {
+  const d = useData();
+  const { cls } = useMyClass();
+  const [q, setQ] = useState("");
+  const list = cls ? roster(d, cls.id).filter((s) => s.name.includes(q.trim())) : [];
+  return (
+    <Phone tabs={TEACHER_TABS}>
+      <AppBar title="우리 반 학생" right={<span className="muted sb">{cls ? roster(d, cls.id).length : 0}명</span>} />
+      <div className="mbody">
+        <div className="input">
+          <Icon name="search" size={18} />
+          <input placeholder="이름으로 검색" value={q} onChange={(e) => setQ(e.target.value)} aria-label="학생 이름 검색" />
+        </div>
+        <div className="card list">
+          {list.length === 0 && <p className="empty">{q ? "검색 결과가 없습니다." : "등록된 학생이 없습니다."}</p>}
+          {list.map((s) => {
+            return (
+              <div key={s.id} className="col g12" style={{ padding: "14px 16px" }}>
+                <div className="row g12">
+                  <Avatar name={s.name} photo={s.photo} />
+                  <div className="col g4 grow" style={{ minWidth: 0 }}>
+                    <strong className="t-base sb ellipsis">{s.name}</strong>
+                    <Allergy text={s.allergy} />
+                  </div>
+                  <Link to={`/t/students/${s.id}`} className="btn outline s" aria-label={`${s.name} 학생 상세정보`}>학생 상세정보</Link>
+                </div>
+                {(s.motherPhone || s.fatherPhone) && (
+                  <div className="row g8">
+                    {s.motherPhone && <a className="call-btn" href={`tel:${s.motherPhone}`} aria-label={`${s.name} 엄마에게 전화`}><Icon name="phone" size={16} />엄마 전화</a>}
+                    {s.fatherPhone && <a className="call-btn" href={`tel:${s.fatherPhone}`} aria-label={`${s.name} 아빠에게 전화`}><Icon name="phone" size={16} />아빠 전화</a>}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </Phone>
+  );
+}
+
+export function StudentDetail() {
+  const d = useData();
+  const { id } = useParams();
+  const file = useRef<HTMLInputElement>(null);
+  const [noteFor, setNoteFor] = useState<Student | null>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [edit, setEdit] = useState<StudentInfo | null>(null);
+  const s = d.students.find((x) => x.id === id);
+  const u = useMe()!;
+  const allowed = s && (isAdmin(u) || d.assignments.some((a) => a.userId === u.id && a.classId === s.classId));
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash.startsWith("#note-")) return;
+    const t = window.setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
+    return () => window.clearTimeout(t);
+  }, [hash]);
+  if (!s || !allowed)
+    return (
+      <Phone>
+        <AppBar back title="학생 상세" />
+        <p className="empty">담당 반 학생만 조회할 수 있습니다.</p>
+      </Phone>
+    );
+  const cls = d.classes.find((c) => c.id === s.classId)!;
+  const dates = yearSundays(d);
+  const cur = currentSunday();
+  const { y, m } = ym(cur);
+  const monthDates = sundaysOfMonth(y, m).filter((x) => x <= cur);
+  const month = personRate(d.studentMarks, s.id, monthDates);
+  const year = personRate(d.studentMarks, s.id, dates);
+  const streak = consecutiveAbsences(d.studentMarks, s.id, dates);
+  const notes = d.notes.filter((n) => n.studentId === s.id);
+  const contact = (label: string, num: string) => (
+    <div className="row between" style={{ padding: 16 }}>
+      <div className="col g4">
+        <span className="t-xs muted">{label}</span>
+        <strong className="t-base sb num">{num || "등록된 번호 없음"}</strong>
+      </div>
+      {num && <a className="btn secondary s" href={`tel:${num}`}>전화 걸기</a>}
+    </div>
+  );
+  return (
+    <Phone>
+      <AppBar back title="학생 상세" />
+      <div className="mbody">
+        <div className="col center g8">
+          <Avatar name={s.name} photo={s.photo} size={88} />
+          <strong className="t-xl b">{s.name}</strong>
+          <div className="row g6">
+            <Badge tone="info">{classLabel(cls)}</Badge>
+            <Badge tone={s.status === "등록" ? "success" : s.status === "새친구" ? "fresh" : s.status === "장결자" ? "warning" : "neutral"}>{s.status}</Badge>
+            {s.visitor && <Badge>단순 방문</Badge>}
+          </div>
+          <div className="row g8">
+            <Button variant="outline" size="s" onClick={() => file.current?.click()}><Icon name="camera" size={14} />{s.photo ? "사진 변경" : "사진 등록"}</Button>
+            {s.photo && <Button variant="outline" size="s" onClick={() => window.confirm("등록된 사진을 삭제할까요?") && (setStudentPhoto(s.id, null), toast("사진을 삭제했습니다."))}>삭제</Button>}
+          </div>
+          <input
+            ref={file}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (!f) return;
+              if (!f.type.startsWith("image/")) return toast("사진 파일만 등록할 수 있습니다.", "error");
+              setCropFile(f);
+            }}
+          />
+        </div>
+        <div className="card list">
+          <div className="row between g12" style={{ padding: 16 }}>
+            <div className="row g24 grow">
+              <div className="col g4">
+                <span className="t-xs muted">생년월일</span>
+                <strong className={`t-base sb num ${s.birthDate ? "" : "c-error"}`}>{fmtBirth(s.birthDate) || "미입력"}</strong>
+              </div>
+              <div className="col g4">
+                <span className="t-xs muted">성별</span>
+                <strong className={`t-base sb ${s.gender ? "" : "c-error"}`}>{s.gender ?? "미입력"}</strong>
+              </div>
+            </div>
+            <Button variant="secondary" size="s" onClick={() => setEdit({ birthDate: s.birthDate ?? null, gender: s.gender ?? null, motherPhone: s.motherPhone, fatherPhone: s.fatherPhone, allergy: s.allergy, visitor: s.visitor })}>정보 수정</Button>
+          </div>
+          <div className="col g4" style={{ padding: 16 }}>
+            <span className="t-xs muted">알레르기</span>
+            {s.allergy ? <Allergy text={s.allergy} /> : <strong className="t-base sb">없음 (입력된 내용 없음)</strong>}
+          </div>
+          {contact("엄마", s.motherPhone)}
+          {contact("아빠", s.fatherPhone)}
+          <p className="row g6 t-xs muted" style={{ padding: "12px 16px" }}><Icon name="lock" size={14} />이름·소속 반·상태는 관리자만 변경할 수 있습니다.</p>
+        </div>
+        <div className="row g12">
+          <div className="card pad col g4 grow">
+            <span className="t-xs muted">{m}월 출석률</span>
+            <strong className={`t-2xl b ${month.rate !== null && month.rate < 50 ? "c-error" : ""}`}>{pctText(month.rate)}</strong>
+            <span className="t-xs muted">{month.p} / {month.total}주</span>
+          </div>
+          <div className="card pad col g4 grow">
+            <span className="t-xs muted">{y}년 출석률</span>
+            <strong className="t-2xl b">{pctText(year.rate)}</strong>
+            <span className="t-xs muted">{year.p} / {year.total}주</span>
+          </div>
+        </div>
+        <div className="row between">
+          <h2 className="t-base b">최근 출석 기록</h2>
+          {streak.count >= 2 && <strong className="t-xs c-error">{streak.count}주 연속 결석</strong>}
+        </div>
+        <div className="card pad row between">
+          {dates.slice(-6).map((dt) => (
+            <div key={dt} className="col center g8">
+              <span className="t-xs muted">{fmtMD(dt)}</span>
+              <MarkDot mark={d.studentMarks[`${dt}|${s.id}`]} />
+            </div>
+          ))}
+        </div>
+        <div className="row between">
+          <h2 className="t-base b">심방노트</h2>
+          <Button variant="secondary" size="s" onClick={() => setNoteFor(s)}>노트 작성</Button>
+        </div>
+        {notes.length === 0 && <p className="card pad muted" style={{ textAlign: "center" }}>작성된 심방노트가 없습니다.</p>}
+        {notes.map((n) => {
+          const st = noteStatus(d, n);
+          return (
+            <div key={n.id} id={`note-${n.id}`} className={`card pad col g8 ${hash === `#note-${n.id}` ? "flash" : ""}`}>
+              <div className="row g8">
+                {n.reason && <Badge tone="error">{n.reason}</Badge>}
+                <span className="t-xs muted grow">{fmtDot(n.date)}</span>
+                {st !== "wait" && <Badge tone="info">답변 완료</Badge>}
+              </div>
+              <p style={{ lineHeight: 1.5 }}>{n.content || "(내용 없음)"}</p>
+              <span className="t-xs muted">{d.users.find((x) => x.id === n.authorId)?.name ?? "-"} · {fmtStamp(n.createdAt)}</span>
+              <NoteThread note={n} compose />
+            </div>
+          );
+        })}
+      </div>
+      {noteFor && <NoteSheet student={noteFor} date={cur} onClose={() => setNoteFor(null)} />}
+      {edit && (
+        <Sheet onClose={() => setEdit(null)}>
+          <h2 className="t-lg b">{s.name} 정보 수정</h2>
+          <form
+            className="col g12"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const err = setStudentInfo(s.id, edit);
+              toast(err ?? "학생 정보를 저장했습니다.", err ? "error" : "info");
+              if (!err) setEdit(null);
+            }}
+          >
+            <div className="field"><label htmlFor="si-birth">생년월일</label>
+              <div className="input m"><input id="si-birth" type="date" value={edit.birthDate ?? ""} max={todayISO()} onChange={(e) => setEdit({ ...edit, birthDate: e.target.value || null })} /></div>
+            </div>
+            <div className="field"><label>성별</label>
+              <div className="row g8" role="radiogroup" aria-label="성별">
+                {(["남", "여"] as Gender[]).map((g) => (
+                  <button key={g} type="button" role="radio" aria-checked={edit.gender === g} className={`chip ${edit.gender === g ? "on" : ""}`} style={{ minWidth: 72 }} onClick={() => setEdit({ ...edit, gender: edit.gender === g ? null : g })}>{g}</button>
+                ))}
+              </div>
+            </div>
+            {([["motherPhone", "엄마 연락처"], ["fatherPhone", "아빠 연락처"]] as const).map(([k, label]) => (
+              <div key={k} className="field"><label htmlFor={`si-${k}`}>{label}</label>
+                <div className="input m"><input id={`si-${k}`} type="tel" inputMode="numeric" placeholder="010-0000-0000" value={edit[k]} onChange={(e) => setEdit({ ...edit, [k]: formatPhone(e.target.value) })} /></div>
+              </div>
+            ))}
+            <span className="t-xs muted">엄마·아빠 중 한 분의 연락처는 꼭 필요합니다.</span>
+            <div className="field"><label htmlFor="si-allergy">알레르기</label>
+              <div className="input m"><input id="si-allergy" maxLength={200} placeholder="예: 우유, 땅콩 (없으면 비워 두세요)" value={edit.allergy} onChange={(e) => setEdit({ ...edit, allergy: e.target.value })} /></div>
+            </div>
+            {cls.grade === 0 && <label className="row g8 sb"><input type="checkbox" checked={edit.visitor} onChange={(e) => setEdit({ ...edit, visitor: e.target.checked })} />단순 방문 (3주 출석해도 반 배정 대상에서 제외)</label>}
+            <div className="row g8" style={{ marginTop: 4 }}>
+              <Button type="button" variant="outline" block onClick={() => setEdit(null)}>취소</Button>
+              <Button type="submit" block>저장</Button>
+            </div>
+          </form>
+        </Sheet>
+      )}
+      {cropFile && (
+        <PhotoCropper
+          file={cropFile}
+          onCancel={() => setCropFile(null)}
+          onDone={(photo) => {
+            const err = setStudentPhoto(s.id, photo);
+            toast(err ?? `사진을 저장했습니다. (약 ${photoKB(photo)}KB)`, err ? "error" : "info");
+            setCropFile(null);
+          }}
+        />
+      )}
+    </Phone>
+  );
+}
+
+export function MyInfo({ base }: { base: "/t" | "/h" }) {
+  const d = useData();
+  const u = useMe()!;
+  const nav = useNavigate();
+  const [sheet, setSheet] = useState<"pw" | null>(null);
+  const perm = pushPermission();
+  const pushOn = u.pushAllowed && perm === "granted";
+  const askPush = async () => {
+    const r = await enablePush(u.id);
+    setPushAllowed(r.ok);
+    toast(r.message, r.ok ? "info" : "error");
+  };
+  const testPush = async () => {
+    const r = await sendTestNotification(`${base}/check`);
+    toast(r.message, r.ok ? "info" : "error");
+  };
+  const curGroup = currentTeacherGroup(u.id);
+  const otherGroups = base === "/t" ? teacherGroups(u.id).filter((g) => g !== curGroup) : [];
+  const other = base === "/t" && u.roles.includes("head") ? "/h" : base === "/h" && d.assignments.some((a) => a.userId === u.id) ? "/t" : null;
+  return (
+    <Phone tabs={base === "/t" ? TEACHER_TABS : HEAD_TABS}>
+      <AppBar title="내 정보" />
+      <div className="mbody">
+        <div className="card pad row g16">
+          <Avatar name={u.name} size={64} />
+          <div className="col g6">
+            <strong className="t-lg b">{u.name}</strong>
+            <span className="t-xs muted">아이디 {u.loginId}</span>
+            <div className="row g6 wrap">
+              {base === "/t" ? <ClassPicker /> : <Badge tone="info">{u.group}부 부장교사</Badge>}
+              {u.roles.includes("super") && <Badge tone="warning">최고 관리자</Badge>}
+              {!u.roles.includes("super") && u.roles.includes("admin") && <Badge tone="warning">일반 관리자</Badge>}
+            </div>
+          </div>
+        </div>
+        {(isAdmin(u) || isStaffOnly(u)) && (
+          <Link to="/admin" className="row g12" style={{ background: "var(--primary)", color: "#fff", borderRadius: 16, padding: 16 }}>
+            <span className="icon-btn" style={{ background: "var(--secondary)", color: "#fff", borderRadius: 12 }}><Icon name="shield" /></span>
+            <span className="col g2 grow">
+              <strong className="sb">{isAdmin(u) ? "관리자 모드로 전환" : "행정팀 출석체크로 전환"}</strong>
+              <span className="t-xs" style={{ opacity: 0.8 }}>{isAdmin(u) ? "전체 학생·교사 출결과 계정을 관리합니다" : "모든 반 출석체크와 간식 인원을 확인합니다"}</span>
+            </span>
+            <Icon name="right" />
+          </Link>
+        )}
+        <div className="card list">
+          {other && (
+            <Link to={other} className="menu-row"><Icon name="refresh" /><span className="grow sb">{other === "/h" ? "부장교사 화면으로 전환" : "담당 반 화면으로 전환"}</span><Icon name="right" size={16} /></Link>
+          )}
+          {otherGroups.map((g) => (
+            <button key={g} type="button" className="menu-row" onClick={() => { setTeacherGroup(g); toast(`${g}부 담당 반으로 이동했습니다.`); nav("/t", { replace: true }); }}>
+              <Icon name="refresh" /><span className="grow sb">{g}부 담당 반으로 이동</span><Icon name="right" size={16} />
+            </button>
+          ))}
+          <InboxMenuRow base={base} />
+          <button type="button" className="menu-row" onClick={() => setSheet("pw")}><Icon name="lock" /><span className="grow sb">비밀번호 변경</span><Icon name="right" size={16} /></button>
+          <button type="button" className="menu-row" onClick={askPush}><Icon name="bell" /><span className="grow sb">푸시 알림</span><Badge tone={pushOn ? "success" : "neutral"}>{pushOn ? "허용됨" : "미허용"}</Badge></button>
+          {pushOn && <button type="button" className="menu-row" onClick={testPush}><Icon name="check" /><span className="grow sb">테스트 알림 받아 보기</span><Icon name="right" size={16} /></button>}
+          <button type="button" className="menu-row" onClick={async () => { if (!(await checkAndReload())) toast("최신 버전입니다."); }}><Icon name="info" /><span className="grow sb" style={{ textAlign: "left" }}>앱 버전</span><span className="muted">{BUILD_TIME}</span><span className="sb c-primary t-sm">업데이트 확인</span></button>
+        </div>
+        <InstallGuide />
+        <Note icon="bell">매주 일요일 오후 6시, 출석이 완료되지 않으면 알림을 보내드립니다. 아이폰은 홈 화면에 설치한 앱에서 알림을 허용해야 합니다.</Note>
+        <Button variant="danger" size="l" block onClick={() => { logout(); nav("/login", { replace: true }); }}>로그아웃</Button>
+      </div>
+      {sheet === "pw" && (
+        <Sheet onClose={() => setSheet(null)}>
+          <h2 className="t-lg b">비밀번호 변경</h2>
+          <PasswordForm onDone={() => setSheet(null)} />
+        </Sheet>
+      )}
+    </Phone>
+  );
+}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="14 14 101 101">
+<!-- 알림 상태바용 단색 아이콘: 흰 아기 얼굴 실루엣, 눈·입은 비워 둔다 -->
+<defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="129" height="129">
+<rect width="129" height="129" fill="black"/>
+<g fill="white"><circle cx="31" cy="70" r="9.5"/><circle cx="98" cy="70" r="9.5"/><circle cx="64.5" cy="70" r="34.5"/></g>
+<path d="M64.5 37C60 30 62 23 68 22C73 21.5 75 26 72 29C69.5 31.5 66 30 66.5 27.5" fill="none" stroke="white" stroke-width="5" stroke-linecap="round"/>
+<g fill="none" stroke="black" stroke-width="5" stroke-linecap="round"><path d="M48 66Q52.5 61 57 66"/><path d="M72 66Q76.5 61 81 66"/><path d="M57 81Q64.5 87.5 72 81"/></g>
+</mask></defs>
+<rect width="129" height="129" fill="white" mask="url(#m)"/>
+</svg>

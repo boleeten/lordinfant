@@ -1,0 +1,15 @@
+<svg width="129" height="129" viewBox="0 0 129 129" fill="none" xmlns="http://www.w3.org/2000/svg">
+<!-- 영아부 앱 아이콘: 노란 바탕(유아유치부와 같은 메인 색) 위 아기 얼굴 -->
+<rect width="129" height="129" fill="#FFD44A"/>
+<g stroke="#33312E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="31" cy="70" r="8" fill="#FFF4D9"/>
+<circle cx="98" cy="70" r="8" fill="#FFF4D9"/>
+<circle cx="64.5" cy="70" r="33" fill="#FFF4D9"/>
+<path d="M64.5 37C60 30 62 23 68 22C73 21.5 75 26 72 29C69.5 31.5 66 30 66.5 27.5" fill="none"/>
+<path d="M48 66Q52.5 61 57 66" fill="none"/>
+<path d="M72 66Q76.5 61 81 66" fill="none"/>
+<path d="M57 81Q64.5 87.5 72 81" fill="none"/>
+</g>
+<ellipse cx="45" cy="77" rx="5" ry="3.5" fill="#FF9E8A" opacity="0.75"/>
+<ellipse cx="84" cy="77" rx="5" ry="3.5" fill="#FF9E8A" opacity="0.75"/>
+</svg>

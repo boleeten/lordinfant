@@ -1,0 +1,348 @@
+// Supabase 연동. 환경 변수가 없으면 모든 함수가 아무 일도 하지 않고, 앱은 데모 모드로 동작한다.
+// 로그인 아이디는 Supabase Auth의 이메일 `${아이디}@attendance.local` 로 매핑한다.
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { defaultSettings } from "./seed";
+import type { Data, Mark, MessageReceipt, NoteComment, TeacherMessage, User } from "./types";
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+export const remoteEnabled = Boolean(url && key);
+const sb: SupabaseClient<any, any, any> | null = remoteEnabled ? createClient(url!, key!, { db: { schema: "infant" } }) : null;
+
+// 유아유치부(public)와 같은 Supabase 프로젝트의 auth.users 를 함께 쓰므로 도메인을 나눠 계정이 겹치지 않게 한다
+const EMAIL_DOMAIN = "infant.attendance.local";
+const MSG_BUCKET = "infant-message-images";
+const snake = (s: string) => s.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase());
+const camel = (s: string) => s.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+const mapKeys = (o: Record<string, unknown>, f: (k: string) => string) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => [f(k), v]));
+
+export function toast(message: string, kind: "info" | "error" = "info") {
+  window.dispatchEvent(new CustomEvent("ca-toast", { detail: { message, kind } }));
+}
+
+const fail = (table: string, message: string) => toast(`저장 실패 (${table}): ${message}`, "error");
+
+type FetchOpts = {
+  /** 받을 칸 (기본: 전부). 큰 칸(학생 사진 등)을 처음 화면에서 빼고 받을 때 쓴다 */
+  columns?: string;
+  /** 이 시각 이후 줄만 (칸 이름, ISO 시각) */
+  since?: [string, string];
+  /** 최신순으로 이 줄 수까지만 (칸 이름, 줄 수) */
+  latest?: [string, number];
+};
+
+const PAGE = 1000;
+
+/**
+ * 표 하나를 받는다. 1000줄이 넘으면 전체 줄 수를 먼저 알아낸 뒤 나머지 쪽을 동시에 받는다.
+ * (예전에는 1000줄씩 차례로 받아서 출석 기록이 쌓일수록 첫 화면이 느려졌다)
+ */
+async function fetchAll<T>(table: string, opts: FetchOpts = {}): Promise<T[]> {
+  const page = (from: number, count = false) => {
+    let q = sb!.from(table).select(opts.columns ?? "*", count ? { count: "exact" } : undefined);
+    if (opts.since) q = q.gte(opts.since[0], opts.since[1]);
+    if (opts.latest) q = q.order(opts.latest[0], { ascending: false });
+    const to = opts.latest ? Math.min(from + PAGE, opts.latest[1]) - 1 : from + PAGE - 1;
+    return q.range(from, to);
+  };
+  const first = await page(0, true);
+  if (first.error) throw new Error(`${table}: ${first.error.message}`);
+  const rows: unknown[] = [...(first.data ?? [])];
+  const total = Math.min(first.count ?? rows.length, opts.latest ? opts.latest[1] : Infinity);
+  if (rows.length === PAGE && total > PAGE) {
+    const rest = await Promise.all(Array.from({ length: Math.ceil(total / PAGE) - 1 }, (_, i) => page((i + 1) * PAGE)));
+    for (const r of rest) {
+      if (r.error) throw new Error(`${table}: ${r.error.message}`);
+      rows.push(...(r.data ?? []));
+    }
+  }
+  return rows.map((r) => mapKeys(r as Record<string, unknown>, camel) as T);
+}
+
+const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString();
+/** 학생 사진(data URL, 한 명당 최대 24KB)은 첫 화면에서 빼고, 화면이 뜬 뒤 따로 받는다 */
+const STUDENT_COLUMNS = "id,name,gender,birth_date,class_id,status,mother_phone,father_phone,allergy,visitor";
+
+/** 본인이 로그인했을 때만 목록에 보이는 계정(운영·개발용). 다른 계정에는 사용자 목록·배정에서 빠진다. */
+const HIDDEN_LOGIN_IDS = ["boleeten"];
+function hideFor(all: Data, userId: string): Data {
+  const me = all.users.find((u) => u.id === userId);
+  if (me && HIDDEN_LOGIN_IDS.includes(me.loginId)) return all;
+  const hidden = new Set(all.users.filter((u) => HIDDEN_LOGIN_IDS.includes(u.loginId)).map((u) => u.id));
+  if (!hidden.size) return all;
+  return { ...all, users: all.users.filter((u) => !hidden.has(u.id)), assignments: all.assignments.filter((a) => !hidden.has(a.userId)) };
+}
+
+async function loadAll(): Promise<Data> {
+  // 표 15개를 한 번에 동시에 요청한다 (예전에는 메세지 표 3개를 나머지가 끝난 뒤에 따로 받았다)
+  const [profiles, classes, assignments, students, sMarks, tMarks, sessions, notes, notifications, notifLogs, audits, settings, messages, receipts, comments] = await Promise.all([
+    fetchAll<User>("profiles"),
+    fetchAll<Data["classes"][number]>("classes"),
+    fetchAll<Data["assignments"][number]>("teacher_assignments"),
+    fetchAll<Data["students"][number]>("students", { columns: STUDENT_COLUMNS }),
+    fetchAll<{ date: string; studentId: string; mark: Mark }>("student_marks"),
+    fetchAll<{ date: string; teacherId: string; mark: Mark }>("teacher_marks"),
+    fetchAll<{ date: string; target: string; completed: boolean; savedAt: string; savedBy: string }>("sessions"),
+    fetchAll<Data["notes"][number]>("visit_notes"),
+    // 앱 안 알림은 최근 한 달만 보여 주므로 그 이후 것만 받는다
+    fetchAll<Data["notifications"][number]>("notifications", { since: ["created_at", daysAgo(35)] }),
+    // 발송 기록은 최근 것만 화면에 쓴다
+    fetchAll<Data["notifLogs"][number]>("notification_logs", { since: ["at", daysAgo(120)] }),
+    // 변경 이력은 화면에 최근 100건만 보여 주므로 넉넉히 최근 1000건만
+    fetchAll<Data["audits"][number]>("audit_logs", { latest: ["at", 1000] }),
+    fetchAll<{ id: number; data: Data["settings"] }>("settings"),
+    // 메세지 표가 아직 없으면(SQL 실행 전) 빈 목록으로 두고 나머지 화면은 그대로 쓴다
+    fetchAll<TeacherMessage>("teacher_messages").catch(() => [] as TeacherMessage[]),
+    fetchAll<MessageReceipt>("teacher_message_recipients").catch(() => [] as MessageReceipt[]),
+    fetchAll<NoteComment>("note_comments").catch(() => [] as NoteComment[]),
+  ]);
+  const desc = <T,>(list: T[], k: keyof T) => list.sort((a, b) => String(b[k]).localeCompare(String(a[k])));
+  return {
+    version: 1,
+    users: profiles.map((p) => ({ ...p, password: "" })),
+    classes: classes.sort((a, b) => a.group - b.group || a.grade - b.grade || a.no - b.no),
+    assignments,
+    students: students.map((s) => ({ ...s, classId: s.classId ?? "" })),
+    studentMarks: Object.fromEntries(sMarks.map((m) => [`${m.date}|${m.studentId}`, m.mark])),
+    teacherMarks: Object.fromEntries(tMarks.map((m) => [`${m.date}|${m.teacherId}`, m.mark])),
+    sessions: Object.fromEntries(sessions.map((s) => [`${s.date}|${s.target}`, { completed: s.completed, savedAt: s.savedAt, savedBy: s.savedBy }])),
+    notes: desc(notes, "createdAt"),
+    notifications: desc(notifications, "createdAt"),
+    notifLogs: desc(notifLogs, "at"),
+    audits: desc(audits, "at"),
+    messages: desc(messages, "createdAt").map((m) => ({ ...m, images: m.images ?? [], links: m.links ?? [] })),
+    receipts,
+    comments: comments.sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    settings: { ...defaultSettings(), ...(settings[0]?.data ?? {}) },
+  };
+}
+
+// 서버 쓰기는 보낸 순서대로 하나씩 처리한다.
+// 동시에 보내면 "기존 배정 지우기"가 "새 배정 저장"보다 늦게 도착해 방금 저장한 줄을 지우는 일이 생긴다.
+let writes: Promise<unknown> = Promise.resolve();
+type Res = PromiseLike<{ error: { message: string } | null }>;
+function queue(table: string, run: () => Res) {
+  writes = writes.then(async () => {
+    const { error } = await run();
+    if (error) fail(table, error.message);
+  }).catch(() => undefined);
+}
+/** 대기 중인 서버 쓰기가 모두 끝날 때까지 기다린다 */
+export const flushWrites = () => writes;
+
+type MarkRow = { date: string; student_id?: string; teacher_id?: string; target?: string; mark?: Mark; completed?: boolean; saved_at?: string; saved_by?: string };
+export type LiveChange = { table: "student_marks" | "teacher_marks" | "sessions"; deleted: boolean; row: MarkRow };
+const LIVE_TABLES = ["student_marks", "teacher_marks", "sessions"] as const;
+
+export const remote = {
+  upsert(table: string, row: object) {
+    if (!sb) return;
+    const r = mapKeys(row as Record<string, unknown>, snake);
+    if (table === "students" && r.class_id === "") r.class_id = null; // 반 미배정
+    if (table === "students" && r.birth_date === "") r.birth_date = null;
+    queue(table, () => sb!.from(table).upsert(r));
+  },
+  /** 여러 줄을 500줄씩 나눠 한꺼번에 저장한다 (지난 출석 가져오기처럼 많은 양). 실패하면 오류 문구를 돌려준다. */
+  async upsertMany(table: string, rows: object[]): Promise<string | null> {
+    if (!sb) return null;
+    await writes;
+    for (let i = 0; i < rows.length; i += 500) {
+      const chunk = rows.slice(i, i + 500).map((r) => mapKeys(r as Record<string, unknown>, snake));
+      const { error } = await sb.from(table).upsert(chunk);
+      if (error) return `${i}번째 줄부터 저장하지 못했습니다. (${error.message})`;
+    }
+    return null;
+  },
+  /** 새 줄만 추가한다. 본인이 읽을 권한이 없는 테이블(감사 로그)은 upsert 대신 이것을 쓴다. */
+  insert(table: string, row: object) {
+    if (!sb) return;
+    queue(table, () => sb!.from(table).insert(mapKeys(row as Record<string, unknown>, snake)));
+  },
+  /** 이미 있는 줄을 고친다. 추가 권한이 없는 사용자(교사의 프로필·알림·학생 사진)는 upsert 대신 이것을 쓴다. */
+  update(table: string, match: Record<string, unknown>, row: object) {
+    if (!sb) return;
+    queue(table, () => sb!.from(table).update(mapKeys(row as Record<string, unknown>, snake)).match(mapKeys(match, snake)));
+  },
+  /** 여러 줄을 한 번에 고치고 결과를 기다린다. 실패하면 오류 문구를 돌려준다(화면을 먼저 바꾸면 안 되는 작업용). */
+  async updateIn(table: string, ids: string[], row: object): Promise<string | null> {
+    if (!sb) return null;
+    await writes;
+    const { error } = await sb.from(table).update(mapKeys(row as Record<string, unknown>, snake)).in("id", ids);
+    return error ? error.message : null;
+  },
+  /** 대기 중인 쓰기를 마친 뒤 바로 지우고 결과를 돌려준다. 권한(RLS) 때문에 지워진 행이 없으면 오류로 본다. */
+  async removeNow(table: string, match: Record<string, unknown>): Promise<string | null> {
+    if (!sb) return null;
+    await writes;
+    const { data, error } = await sb.from(table).delete().match(mapKeys(match, snake)).select("id");
+    if (error) return error.message;
+    return data && data.length ? null : "삭제 권한이 없거나 이미 삭제되었습니다.";
+  },
+  /** 여러 줄을 id로 한 번에 지우고, 실제로 지워진 줄 수를 돌려준다 */
+  async removeIn(table: string, ids: string[]): Promise<string | number> {
+    if (!sb) return ids.length;
+    await writes;
+    const { data, error } = await sb.from(table).delete().in("id", ids).select("id");
+    return error ? error.message : data?.length ?? 0;
+  },
+  remove(table: string, match: Record<string, unknown>) {
+    if (!sb) return;
+    queue(table, () => sb!.from(table).delete().match(mapKeys(match, snake)));
+  },
+  async signIn(loginId: string, password: string): Promise<string | { userId: string; data: Data }> {
+    const { data, error } = await sb!.auth.signInWithPassword({ email: `${loginId}@${EMAIL_DOMAIN}`, password });
+    if (error || !data.user) return "아이디 또는 비밀번호가 올바르지 않습니다.";
+    try {
+      const all = await loadAll();
+      const profile = all.users.find((u) => u.id === data.user.id);
+      if (!profile) return "계정 프로필이 없습니다. 관리자에게 문의해 주세요.";
+      if (!profile.active) {
+        await sb!.auth.signOut();
+        return "비활성화된 계정입니다. 관리자에게 문의해 주세요.";
+      }
+      return { userId: data.user.id, data: hideFor(all, data.user.id) };
+    } catch (e) {
+      return `데이터를 불러오지 못했습니다. ${(e as Error).message}`;
+    }
+  },
+  /** 학생 사진만 따로 받는다 (첫 화면이 뜬 뒤에 호출) */
+  async studentPhotos(): Promise<Record<string, string>> {
+    if (!sb) return {};
+    try {
+      const rows = await fetchAll<{ id: string; photo: string | null }>("students", { columns: "id,photo" });
+      return Object.fromEntries(rows.filter((r) => r.photo).map((r) => [r.id, r.photo!]));
+    } catch {
+      return {};
+    }
+  },
+  /**
+   * 출석 체크·출석부 완료를 실시간으로 받는다 (다른 사람이 바꾼 것이 새로고침 없이 보이게).
+   * onResync: 연결이 끊겼다가 다시 이어지면 부른다 (그사이 놓친 변경을 다시 받기 위해)
+   */
+  live(onChange: (c: LiveChange) => void, onResync: () => void): () => void {
+    if (!sb) return () => undefined;
+    let ready = false;
+    const ch = sb.channel("attendance-live");
+    for (const table of LIVE_TABLES)
+      ch.on("postgres_changes", { event: "*", schema: "infant", table }, (p) => {
+        const deleted = p.eventType === "DELETE";
+        onChange({ table, deleted, row: (deleted ? p.old : p.new) as MarkRow });
+      });
+    ch.subscribe((status) => {
+      if (status !== "SUBSCRIBED") return;
+      if (ready) onResync();
+      ready = true;
+    });
+    return () => { void sb!.removeChannel(ch); };
+  },
+  /** 최근 출석 기록만 다시 받는다 (앱으로 돌아왔을 때 맞추기용) */
+  async recentMarks(fromDate: string) {
+    const since: [string, string] = ["date", fromDate];
+    const [s, t, ss] = await Promise.all([
+      fetchAll<{ date: string; studentId: string; mark: Mark }>("student_marks", { since }),
+      fetchAll<{ date: string; teacherId: string; mark: Mark }>("teacher_marks", { since }),
+      fetchAll<{ date: string; target: string; completed: boolean; savedAt: string; savedBy: string }>("sessions", { since }),
+    ]);
+    return { s, t, ss };
+  },
+  async restore(): Promise<{ userId: string; data: Data } | null> {
+    const { data } = await sb!.auth.getSession();
+    if (!data.session) return null;
+    try {
+      return { userId: data.session.user.id, data: hideFor(await loadAll(), data.session.user.id) };
+    } catch (e) {
+      toast(`데이터를 불러오지 못했습니다. ${(e as Error).message}`, "error");
+      return null;
+    }
+  },
+  /** 서버 함수로 기기 푸시를 보낸다. 앱 안 알림 목록 기록은 호출하는 쪽에서 이미 남긴다. */
+  async pushReminders(payload: { date: string; classId?: string; teachers?: boolean }) {
+    if (!sb) return;
+    const { data } = await sb.auth.getSession();
+    if (!data.session) return;
+    try {
+      const r = await fetch("/api/push-reminders", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify(payload) });
+      if (!r.ok) toast("기기 푸시 발송에 실패했습니다. 앱 안의 알림 목록에는 표시됩니다.", "error");
+    } catch {
+      toast("기기 푸시 발송에 실패했습니다. 앱 안의 알림 목록에는 표시됩니다.", "error");
+    }
+  },
+  /** 로그인한 사용자 토큰으로 서버 함수(api/…)를 부른다. 실패하면 오류 문구를 돌려준다. */
+  async api<T>(path: string, method: "GET" | "POST" = "POST", payload?: unknown): Promise<T | string> {
+    await writes; // 방금 저장한 내용(노트·메세지 등)을 서버가 읽을 수 있도록 먼저 끝낸다
+    const { data } = await sb!.auth.getSession();
+    if (!data.session) return "로그인이 만료되었습니다. 다시 로그인해 주세요.";
+    try {
+      const r = await fetch(`/api/${path}`, { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session.access_token}` }, body: payload === undefined ? undefined : JSON.stringify(payload) });
+      const json = await r.json().catch(() => ({}));
+      if (!r.ok) return json.error ?? `서버 오류가 났습니다. (${r.status})`;
+      return json as T;
+    } catch {
+      return "서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.";
+    }
+  },
+  /** 계정 생성·비밀번호 초기화는 secret 키가 필요해 서버 함수(api/admin-users.js)가 처리한다. */
+  async adminUsers<T>(payload: Record<string, unknown>): Promise<T | string> {
+    const { data } = await sb!.auth.getSession();
+    if (!data.session) return "로그인이 만료되었습니다. 다시 로그인해 주세요.";
+    try {
+      const r = await fetch("/api/admin-users", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify(payload) });
+      const json = await r.json().catch(() => ({}));
+      if (!r.ok) return json.error ?? `서버 오류가 났습니다. (${r.status})`;
+      return json as T;
+    } catch {
+      return "서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.";
+    }
+  },
+  /** 메세지 사진을 비공개 저장소에 올린다. 성공하면 저장 경로 목록을 돌려준다 */
+  async uploadMessageImages(messageId: string, files: Blob[]): Promise<string[] | string> {
+    if (!sb) return [];
+    const paths: string[] = [];
+    for (const [i, f] of files.entries()) {
+      const ext = f.type === "image/png" ? "png" : f.type === "image/webp" ? "webp" : "jpg";
+      const path = `${messageId}/${i + 1}.${ext}`;
+      const { error } = await sb.storage.from(MSG_BUCKET).upload(path, f, { contentType: f.type, upsert: false });
+      if (error) {
+        if (paths.length) await sb.storage.from(MSG_BUCKET).remove(paths);
+        return `사진 업로드 실패: ${error.message}`;
+      }
+      paths.push(path);
+    }
+    return paths;
+  },
+  /** 저장소에서 사진 파일을 완전히 지운다 */
+  async removeMessageImages(paths: string[]): Promise<string | null> {
+    if (!sb || !paths.length) return null;
+    const { error } = await sb.storage.from(MSG_BUCKET).remove(paths);
+    return error ? error.message : null;
+  },
+  /** 비공개 사진을 잠시(1시간) 볼 수 있는 주소로 바꾼다 */
+  async messageImageUrls(paths: string[]): Promise<Record<string, string>> {
+    if (!sb || !paths.length) return {};
+    const { data } = await sb.storage.from(MSG_BUCKET).createSignedUrls(paths, 3600);
+    return Object.fromEntries((data ?? []).filter((x) => x.signedUrl && x.path).map((x) => [x.path!, x.signedUrl as string]));
+  },
+  /** 메세지와 받는 사람을 저장하고 결과를 기다린다 */
+  async sendMessage(m: TeacherMessage, userIds: string[]): Promise<string | null> {
+    if (!sb) return null;
+    await writes;
+    const a = await sb.from("teacher_messages").insert(mapKeys(m as unknown as Record<string, unknown>, snake));
+    if (a.error) return a.error.message;
+    const b = await sb.from("teacher_message_recipients").insert(userIds.map((u) => ({ message_id: m.id, user_id: u })));
+    if (b.error) {
+      await sb.from("teacher_messages").delete().eq("id", m.id);
+      return b.error.message;
+    }
+    return null;
+  },
+  async signOut() {
+    await writes; // 로그아웃 전에 남은 저장을 마친다
+    await sb?.auth.signOut();
+  },
+  async changePassword(user: User, current: string, next: string): Promise<string | null> {
+    const check = await sb!.auth.signInWithPassword({ email: `${user.loginId}@${EMAIL_DOMAIN}`, password: current });
+    if (check.error) return "현재 비밀번호가 올바르지 않습니다.";
+    const { error } = await sb!.auth.updateUser({ password: next });
+    return error ? error.message : null;
+  },
+};
