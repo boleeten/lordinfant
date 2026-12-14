@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { addWeeks, currentSunday, fmtDot, fmtMD, sundaysOfMonth, todayISO } from "../lib/date";
 import { toast } from "../lib/remote";
 import { roster } from "../lib/stats";
-import { addTalent, canTalent, classShort, removeTalent, spendTalent, undoTalent, useData } from "../lib/store";
+import { addTalent, canTalent, classShort, halfReset, resetTalentHalf, undoTalent, undoTalentReset, useData } from "../lib/store";
 import { KIND_LABEL, monthCount, TALENT, talentHistory, talentOf, talentYear, type EarnKind } from "../lib/talents";
 import type { Student } from "../lib/types";
 import { Avatar, Button, Icon, Sheet } from "../ui";
@@ -20,10 +20,10 @@ export function talentDateFor(month: string): string {
 }
 
 /** 표 머리글: 출석(주일별) | 축복1~3 | 암송1~2 */
-export function TalentHead({ sundays }: { sundays: string[] }) {
+export function TalentHead({ sundays, first }: { sundays: string[]; first?: boolean }) {
   return (
     <>
-      {sundays.map((dt) => <th key={dt} className="tc-h">출석<span className="t-xs muted">{fmtMD(dt)}</span></th>)}
+      {sundays.map((dt, i) => <th key={dt} className={`tc-h ${first && i === 0 ? "tc-sep" : ""}`}>출석<span className="t-xs muted">{fmtMD(dt)}</span></th>)}
       {Array.from({ length: TALENT.prayer.max }, (_, i) => <th key={`p${i}`} className={`tc-h ${i === 0 ? "tc-sep" : ""}`}>축복{i + 1}</th>)}
       {Array.from({ length: TALENT.verse.max }, (_, i) => <th key={`v${i}`} className={`tc-h ${i === 0 ? "tc-sep" : ""}`}>암송{i + 1}</th>)}
     </>
@@ -31,7 +31,7 @@ export function TalentHead({ sundays }: { sundays: string[] }) {
 }
 
 /** 학생 한 명의 한 달 체크 칸들. 출석은 출석 기록을 그대로 보여 주고(자동), 축복·암송은 눌러서 체크한다 */
-export function TalentCells({ student, month, sundays }: { student: Student; month: string; sundays: string[] }) {
+export function TalentCells({ student, month, sundays, first }: { student: Student; month: string; sundays: string[]; first?: boolean }) {
   const d = useData();
   const can = canTalent(student.id);
   const box = (kind: EarnKind, i: number) => {
@@ -55,10 +55,10 @@ export function TalentCells({ student, month, sundays }: { student: Student; mon
   };
   return (
     <>
-      {sundays.map((dt) => {
+      {sundays.map((dt, i) => {
         const p = d.studentMarks[`${dt}|${student.id}`] === "P";
         return (
-          <td key={dt} className="tc">
+          <td key={dt} className={`tc ${first && i === 0 ? "tc-sep" : ""}`}>
             <span className={`tc-box auto ${p ? "on" : ""}`} title="출석체크하면 자동으로 체크됩니다">{p && <Icon name="check" size={16} stroke={3} />}</span>
           </td>
         );
@@ -84,12 +84,8 @@ export function TalentSheet({ student, date, onClose }: { student: Student; date
   const sundays = sundaysOfMonth(year, m + 1).filter((x) => x <= currentSunday());
   const t = talentOf(useMemo(() => talentYear(d, year), [d, year]), student.id);
   const can = canTalent(student.id);
-  const [spending, setSpending] = useState(false);
-  const [amount, setAmount] = useState("");
-  const [memo, setMemo] = useState("");
-  const [showLog, setShowLog] = useState(false);
-  const log = talentHistory(d, student.id, year);
-  const half = m < 6 ? "상반기" : "하반기";
+  const r1 = halfReset(student.id, year, 1);
+  const r2 = halfReset(student.id, year, 2);
 
   return (
     <Sheet onClose={onClose}>
@@ -114,94 +110,110 @@ export function TalentSheet({ student, date, onClose }: { student: Student; date
       <p className="t-xs muted">출석 {TALENT.attend}코인은 출석체크하면 자동 · 축복기도문 {TALENT.prayer.coin}코인(한 달 {TALENT.prayer.max}번) · 말씀 암송 {TALENT.verse.coin}코인(한 달 {TALENT.verse.max}번). 칸을 누르면 바로 저장됩니다.</p>
       <div className="col g6 tl-sum">
         <div className="row between"><span>{m + 1}월 모은 코인</span><strong className="num">{t.months[m]}</strong></div>
-        <div className="row between"><span>{half} 모은 코인 <span className="t-xs muted">시상 기준</span></span><strong className="num">{m < 6 ? t.first : t.second}</strong></div>
-        <div className="row between"><span>{year}년 모은 코인</span><strong className="num">{t.total}</strong></div>
-        <div className="row between"><span>쓴 코인</span><strong className="num">{t.spent ? `-${t.spent}` : 0}</strong></div>
-        <div className="row between tl-left"><span className="sb">남은 코인</span><strong className="num t-lg">{t.balance}</strong></div>
+        <div className="row between"><span>상반기 모은 코인 <span className="t-xs muted">시상 기준</span>{r1 > 0 && <span className="badge neutral" style={{ marginLeft: 6 }}>리셋됨</span>}</span><strong className="num">{t.first}</strong></div>
+        <div className="row between"><span>하반기 모은 코인 <span className="t-xs muted">시상 기준</span>{r2 > 0 && <span className="badge neutral" style={{ marginLeft: 6 }}>리셋됨</span>}</span><strong className="num">{t.second}</strong></div>
+        <div className="row between tl-left"><span className="sb">지금 달란트</span><strong className="num t-lg">{t.balance}</strong></div>
       </div>
-      {spending ? (
-        <div className="col g8">
-          <span className="label">사용(차감)</span>
-          <div className="row g8">
-            <label className="input m" style={{ width: 110 }}><input inputMode="numeric" placeholder="코인" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} aria-label="사용할 코인" /></label>
-            <label className="input m grow"><input placeholder="메모 (예: 12월 달란트 시장)" value={memo} maxLength={40} onChange={(e) => setMemo(e.target.value)} aria-label="메모" /></label>
-          </div>
-          <div className="row g8">
-            <Button variant="outline" onClick={() => setSpending(false)}>취소</Button>
+      <div className="row g8">
+        {([1, 2] as const).map((h) => {
+          const done = (h === 1 ? r1 : r2) > 0;
+          const name = h === 1 ? "상반기" : "하반기";
+          return (
             <Button
+              key={h}
+              variant="outline"
               className="grow"
-              disabled={!amount}
+              disabled={!can || (!done && (h === 1 ? t.first : t.second) === 0)}
               onClick={() => {
-                const e = spendTalent(student.id, Number(amount), memo, todayISO().slice(0, 4) === String(year) ? todayISO() : date);
-                say(e, `${amount}코인을 사용 처리했습니다.`);
-                if (!e) { setSpending(false); setAmount(""); setMemo(""); }
+                if (done) { if (confirm(`${student.name}의 ${year}년 ${name} 리셋을 취소할까요?`)) say(undoTalentReset(student.id, year, h), `${name} 리셋을 취소했습니다.`); }
+                else if (confirm(`${student.name}의 ${year}년 ${name} 달란트를 0으로 리셋할까요?\n(시상용 ${name} 합계는 그대로 남습니다)`)) say(resetTalentHalf(student.id, year, h), `${name} 달란트를 리셋했습니다.`);
               }}
             >
-              사용 처리
+              {done ? `${name} 리셋 취소` : `${name} 리셋`}
             </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="row g8">
-          <Button variant="outline" disabled={!can || t.balance <= 0} onClick={() => setSpending(true)}>사용(차감)</Button>
-          <Button variant="outline" onClick={() => setShowLog(!showLog)}>{showLog ? "내역 닫기" : "내역 보기"}</Button>
-          <Button className="grow" onClick={onClose}>닫기</Button>
-        </div>
-      )}
-      {showLog && (
-        <div className="col tl-log">
-          {log.length === 0 && <p className="t-sm muted">올해 체크·사용 기록이 없습니다. (출석 코인은 출석 기록으로 계산합니다)</p>}
-          {log.map((r) => (
-            <div key={r.id} className="row g8">
-              <span className="t-xs muted num" style={{ width: 72 }}>{fmtDot(r.date).slice(5)}</span>
-              <span className="grow t-sm">{KIND_LABEL[r.kind]}{r.memo ? ` · ${r.memo}` : ""}</span>
-              <strong className={`num t-sm ${r.amount < 0 ? "c-error" : "c-success"}`}>{r.amount > 0 ? "+" : ""}{r.amount}</strong>
-              {can && <button type="button" className="icon-btn" aria-label="이 기록 지우기" onClick={() => { if (confirm(`${KIND_LABEL[r.kind]} ${r.amount}코인 기록을 지울까요?`)) say(removeTalent(r.id), "기록을 지웠습니다."); }}><Icon name="x" size={14} /></button>}
-            </div>
-          ))}
-        </div>
-      )}
+          );
+        })}
+        <Button className="grow" onClick={onClose}>닫기</Button>
+      </div>
       <p className="row g6 t-xs muted"><Icon name="lock" size={14} />달란트는 담당 교사와 관리자만 볼 수 있습니다.</p>
     </Sheet>
   );
 }
 
-/** 교사 화면: 담당 반 학생별 달란트 */
+/** 학생 × (월마다 출석 날짜·축복1~3·암송1~2) 체크표. 교사 달란트 화면(한 달)과 관리자 달란트 현황(1년)이 함께 쓴다 */
+export function TalentGrid({ students, year, months, onOpen, totals }: { students: Student[]; year: number; months: number[]; onOpen: (s: Student) => void; totals?: boolean }) {
+  const d = useData();
+  const map = useMemo(() => talentYear(d, year), [d, year]);
+  const cur = currentSunday();
+  const cols = months.map((m) => ({ m, key: `${year}-${String(m).padStart(2, "0")}`, sundays: sundaysOfMonth(year, m).filter((x) => x <= cur) }));
+  return (
+    <table className={`tbl year-grid tc-tbl tc-grid ${months.length === 1 ? "single" : ""}`}>
+      <thead>
+        {months.length > 1 && <tr className="month-row">
+          <th className="stick s1" />
+          {cols.map((c) => <th key={c.m} colSpan={c.sundays.length + TALENT.prayer.max + TALENT.verse.max + 1} className="c month">{c.m}월</th>)}
+          {totals && <th colSpan={4} className="c month">합계</th>}
+        </tr>}
+        <tr>
+          <th className="stick s1">학생</th>
+          {cols.map((c) => (
+            <TalentMonthHead key={c.m} sundays={c.sundays} />
+          ))}
+          {totals && <><th className="tc-h tc-sep">상반기</th><th className="tc-h">하반기</th><th className="tc-h">전체</th><th className="tc-h">지금</th></>}
+        </tr>
+      </thead>
+      <tbody>
+        {students.map((s) => {
+          const t = talentOf(map, s.id);
+          const c = d.classes.find((x) => x.id === s.classId);
+          return (
+            <tr key={s.id}>
+              <td className="stick s1" style={{ cursor: "pointer" }} onClick={() => onOpen(s)}>
+                <span className="col g2"><strong className="sb ellipsis">{s.name}</strong><span className="t-xs muted ellipsis">{c ? classShort(c) : ""} · 지금 {t.balance}</span></span>
+              </td>
+              {cols.map((col) => (
+                <TalentMonthCells key={col.m} student={s} month={col.key} sundays={col.sundays} coins={t.months[col.m - 1]} />
+              ))}
+              {totals && <><td className="tc tc-sep num sb">{t.first}</td><td className="tc num sb">{t.second}</td><td className="tc num sb">{t.total}</td><td className="tc num sb c-primary">{t.balance}</td></>}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+function TalentMonthHead({ sundays }: { sundays: string[] }) {
+  return <><TalentHead sundays={sundays} first /><th className="tc-h tc-sep">코인</th></>;
+}
+function TalentMonthCells({ student, month, sundays, coins }: { student: Student; month: string; sundays: string[]; coins: number }) {
+  return <><TalentCells student={student} month={month} sundays={sundays} first /><td className="tc tc-sep num sb">{coins || <span className="muted">-</span>}</td></>;
+}
+
+/** 교사 화면: 담당 반 학생별 달란트 체크표 (한 달씩) */
 export function TalentPage() {
   const d = useData();
   const { cls } = useMyClass();
-  const date = currentSunday();
-  const year = +date.slice(0, 4);
-  const m = +date.slice(5, 7) - 1;
-  const map = useMemo(() => talentYear(d, year), [d, year]);
+  const cur = currentSunday();
+  const year = +cur.slice(0, 4);
+  const [m, setM] = useState(+cur.slice(5, 7));
   const [open, setOpen] = useState<Student | null>(null);
   const list = cls ? roster(d, cls.id) : [];
+  const maxM = +cur.slice(5, 7);
   return (
     <Phone tabs={TEACHER_TABS}>
       <AppBar title="달란트" back right={<ClassPicker />} />
       <div className="mbody">
-        <p className="t-sm muted">출석 1코인(자동) · 말씀 암송 2코인(한 달 2번) · 축복기도문 3코인(한 달 3번). 이름을 누르면 체크할 수 있습니다.</p>
-        <div className="card list">
-          <div className="row g8 tl-head t-xs muted">
-            <span className="grow">학생</span><span className="tl-c">{m + 1}월</span><span className="tl-c">상반기</span><span className="tl-c">하반기</span><span className="tl-c">남은</span>
-          </div>
-          {list.map((s) => {
-            const t = talentOf(map, s.id);
-            return (
-              <button key={s.id} type="button" className="row g8 tl-item" onClick={() => setOpen(s)}>
-                <Avatar name={s.name} photo={s.photo} size={32} />
-                <strong className="sb grow ellipsis" style={{ textAlign: "left" }}>{s.name}</strong>
-                <span className="tl-c num">{t.months[m]}</span>
-                <span className="tl-c num">{t.first}</span>
-                <span className="tl-c num">{t.second}</span>
-                <strong className="tl-c num c-primary">{t.balance}</strong>
-              </button>
-            );
-          })}
-          {list.length === 0 && <p className="empty">담당 반에 학생이 없습니다.</p>}
+        <div className="row between">
+          <button type="button" className="icon-btn" aria-label="이전 달" disabled={m <= 1} onClick={() => setM(m - 1)}><Icon name="left" size={16} /></button>
+          <strong className="t-base b">{year}년 {m}월</strong>
+          <button type="button" className="icon-btn" aria-label="다음 달" disabled={m >= maxM} onClick={() => setM(m + 1)}><Icon name="right" size={16} /></button>
+        </div>
+        <p className="t-xs muted">출석 1코인(자동) · 축복기도문 3코인(한 달 3번) · 말씀 암송 2코인(한 달 2번). 칸을 누르면 바로 저장되고, 이름을 누르면 합계·리셋을 봅니다.</p>
+        <div className="card tablewrap tc-wrap">
+          {list.length ? <TalentGrid students={list} year={year} months={[m]} onOpen={setOpen} /> : <p className="empty">담당 반에 학생이 없습니다.</p>}
         </div>
       </div>
-      {open && <TalentSheet student={open} date={date} onClose={() => setOpen(null)} />}
+      {open && <TalentSheet student={open} date={`${year}-${String(m).padStart(2, "0")}-01` > cur ? cur : (sundaysOfMonth(year, m).filter((x) => x <= cur).pop() ?? cur)} onClose={() => setOpen(null)} />}
     </Phone>
   );
 }

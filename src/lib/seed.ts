@@ -254,16 +254,13 @@ export function buildSeed(): Data {
         talents.push({ id: `t${tid++}`, studentId: s.id, date: dt, kind, amount: coin, memo: null, authorId: homeroom, createdAt: at(dt, "12:30") });
       }
     }
-    if (dt.slice(5, 7) === "06" || dt.slice(5, 7) === "11") {
-      if (talents.some((t) => t.kind === "spend" && t.date.slice(0, 7) === dt.slice(0, 7))) continue;
-      for (const s of students.filter((x) => x.status === "등록")) {
-        const earned = talents.filter((t) => t.studentId === s.id && t.amount > 0).reduce((a, t) => a + t.amount, 0) + Object.entries(studentMarks).filter(([k, m]) => m === "P" && k.endsWith(`|${s.id}`) && k.startsWith(String(year)) && k <= dt).length;
-        const spentSoFar = -talents.filter((t) => t.studentId === s.id && t.amount < 0).reduce((a, t) => a + t.amount, 0);
-        const amt = Math.min(earned - spentSoFar, 10 + Math.floor(r() * 15));
-        if (amt > 0) talents.push({ id: `t${tid++}`, studentId: s.id, date: dt, kind: "spend", amount: -amt, memo: `${+dt.slice(5, 7)}월 달란트 시장`, authorId: "u_admin_lee01", createdAt: at(dt, "13:30") });
-      }
-    }
   }
+  // 상반기 시상 뒤 상반기 리셋 (6/30)
+  if (cur > `${year}-06-30`)
+    for (const s of students.filter((x) => x.status === "등록")) {
+      const firstHalf = talents.filter((t) => t.studentId === s.id && t.amount > 0 && t.date < `${year}-07`).reduce((a, t) => a + t.amount, 0) + Object.entries(studentMarks).filter(([k, m]) => m === "P" && k.endsWith(`|${s.id}`) && k.startsWith(String(year)) && k < `${year}-07`).length;
+      if (firstHalf > 0) talents.push({ id: `t${tid++}`, studentId: s.id, date: `${year}-06-30`, kind: "spend", amount: -firstHalf, memo: "상반기 리셋", authorId: "u_admin_lee01", createdAt: at(`${year}-06-30`, "13:30") });
+    }
 
   return {
     version: 1,

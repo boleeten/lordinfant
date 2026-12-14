@@ -8,7 +8,7 @@ import { KIND_LABEL, monthCount, TALENT, talentOf, talentYear, type EarnKind } f
 import { formatPhone, PARENT_REQUIRED } from "./phone";
 import { attendsClass, type MessageLink, type TeacherMessage, type AppNotification, type AssignKind, type ClassRoom, type Data, type Mark, type Note, type NoteComment, type Role, type Student, type StudentStatus, type Talent, type User } from "./types";
 
-const DATA_KEY = "infant-demo-v2";
+const DATA_KEY = "infant-demo-v3";
 const SESSION_KEY = "infant-session";
 
 let data: Data = load();
@@ -1169,4 +1169,36 @@ export function spendTalentMany(items: { studentId: string; amount: number }[], 
     if (e) errors.push(`${data.students.find((s) => s.id === it.studentId)?.name ?? "-"}: ${e}`);
   }
   return errors;
+}
+
+/** 반기 리셋 기록의 날짜: 상반기 6/30, 하반기 12/31 */
+export const resetDate = (year: number, half: 1 | 2) => `${year}-${half === 1 ? "06-30" : "12-31"}`;
+/** 그 반기를 리셋했는지와 리셋한 코인 수 */
+export function halfReset(studentId: string, year: number, half: 1 | 2): number {
+  const dt = resetDate(year, half);
+  return -(data.talents ?? []).filter((r) => r.studentId === studentId && r.kind === "spend" && r.date === dt).reduce((a, r) => a + r.amount, 0);
+}
+
+/** 상반기·하반기 리셋: 그 반기에 모은 코인을 0으로 만든다 (시상 합계는 그대로 남는다) */
+export function resetTalentHalf(studentId: string, year: number, half: 1 | 2): string | null {
+  if (!canTalent(studentId)) return "이 학생의 달란트를 리셋할 권한이 없습니다.";
+  const t = talentOf(talentYear(data, year), studentId);
+  const left = (half === 1 ? t.first : t.second) - halfReset(studentId, year, half);
+  if (left <= 0) return null;
+  const row: Talent = { id: uid(), studentId, date: resetDate(year, half), kind: "spend", amount: -left, memo: `${half === 1 ? "상반기" : "하반기"} 리셋`, authorId: userId ?? "system", createdAt: now() };
+  data.talents = [...(data.talents ?? []), row];
+  remote.insert("talents", row);
+  audit("달란트 리셋", `${data.students.find((x) => x.id === studentId)?.name ?? "-"} · ${year}년 ${row.memo}`, `${left}코인`, "0");
+  emit();
+  return null;
+}
+
+/** 리셋 취소 */
+export function undoTalentReset(studentId: string, year: number, half: 1 | 2): string | null {
+  const ids = (data.talents ?? []).filter((r) => r.studentId === studentId && r.kind === "spend" && r.date === resetDate(year, half)).map((r) => r.id);
+  for (const id of ids) {
+    const e = removeTalent(id);
+    if (e) return e;
+  }
+  return null;
 }
