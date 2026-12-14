@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { fmtDateTimeKo, todayISO } from "../lib/date";
 import { inboxOf, useImageUrls } from "../lib/messages";
@@ -68,12 +68,13 @@ export function MessagePopup({ base }: { base: Base }) {
   const firstImgs = show.map((m) => m.images[0]).filter(Boolean) as string[];
   const urls = useImageUrls(firstImgs);
   const tall = firstImgs.length > 0;
-  const cur = Math.min(i, Math.max(0, n - 1));
-  const go = (step: number) => setI((x) => (Math.min(x, n - 1) + step + n) % n);
+  // i 는 넘긴 횟수를 계속 더해 간다(한 방향으로 계속 넘기기 위해). 지금 몇 번째인지는 n 으로 나눈 나머지.
+  const cur = n ? ((i % n) + n) % n : 0;
+  const go = (step: number) => setI((x) => x + step);
   // 여러 건이면 자동으로 넘긴다. 직접 넘기면 그때부터 다시 4초를 센다.
   useEffect(() => {
     if (n < 2 || paused) return;
-    const t = window.setTimeout(() => setI((x) => (Math.min(x, n - 1) + 1) % n), ROLL_MS);
+    const t = window.setTimeout(() => setI((x) => x + 1), ROLL_MS);
     return () => window.clearTimeout(t);
   }, [n, paused, cur]);
   if (!n) return null;
@@ -95,6 +96,7 @@ export function MessagePopup({ base }: { base: Base }) {
         onToday={today}
         n={n}
         cur={cur}
+        i={i}
         paused={paused}
         setPaused={setPaused}
         go={go}
@@ -140,7 +142,7 @@ export function MessagePopup({ base }: { base: Base }) {
           setPaused(false);
         }}
       >
-        <div className="msg-roll-track" style={{ transform: `translateX(-${cur * 100}%)` }}>
+        <LoopTrack className="msg-roll-track" i={i} n={n}>
           {show.map((m, k) => (
             <button key={m.id} type="button" className="msg-pop-card" aria-roledescription="slide" aria-label={`${k + 1} / ${n}: ${m.title}`} aria-hidden={k !== cur} tabIndex={k === cur ? 0 : -1} onClick={() => nav(`${base}/messages/${m.id}`)}>
               <span className="row g6"><Badge tone="error">NEW</Badge><strong className="sb grow ellipsis">{m.title}</strong></span>
@@ -159,7 +161,7 @@ export function MessagePopup({ base }: { base: Base }) {
               </span>
             </button>
           ))}
-        </div>
+        </LoopTrack>
       </div>
       {n > 1 && (
         <div className="msg-roll-nav">
@@ -177,7 +179,7 @@ export function MessagePopup({ base }: { base: Base }) {
 }
 
 /** 사진 메세지 팝업: 제목 없이 사진을 화면 가득, 아래에 오늘 그만 보기 · 닫기 */
-function PhotoPopup({ slides, n, cur, paused, setPaused, go, onClose, onToday }: { slides: React.ReactNode[]; n: number; cur: number; paused: boolean; setPaused: (v: boolean) => void; go: (step: number) => void; onClose: () => void; onToday: () => void }) {
+function PhotoPopup({ slides, n, cur, i, paused, setPaused, go, onClose, onToday }: { slides: React.ReactNode[]; n: number; cur: number; i: number; paused: boolean; setPaused: (v: boolean) => void; go: (step: number) => void; onClose: () => void; onToday: () => void }) {
   useEscape(onClose);
   useScrollLock();
   const touchX = useRef<number | null>(null);
@@ -193,7 +195,7 @@ function PhotoPopup({ slides, n, cur, paused, setPaused, go, onClose, onToday }:
             if (n > 1 && Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
           }}
         >
-          <div className="pp-track" style={{ transform: `translateX(-${cur * 100}%)` }}>{slides}</div>
+          <LoopTrack className="pp-track" i={i} n={n}>{slides}</LoopTrack>
           {n > 1 && (
             <div className="pp-count">
               <button type="button" aria-label={paused ? "자동 넘김 켜기" : "자동 넘김 멈추기"} onClick={() => setPaused(!paused)}><Icon name={paused ? "right" : "pause"} size={14} /></button>
@@ -352,5 +354,50 @@ export function MessageDetail({ base }: { base: Base }) {
         <Link to={`${base}/messages`} className="btn outline l block">메세지함으로</Link>
       </div>
     </Phone>
+  );
+}
+
+/**
+ * 끝없이 한 방향으로 넘어가는 가로 트랙. 앞뒤에 마지막·첫 장의 복사본을 두고,
+ * 복사본에 도착하면 애니메이션 없이 진짜 장으로 순간 이동한다.
+ * i: 넘긴 횟수 누계(한 번에 ±1씩 바뀜)
+ */
+function LoopTrack({ i, n, className, children }: { i: number; n: number; className: string; children: React.ReactNode[] }) {
+  const mod = (x: number) => ((x % n) + n) % n;
+  const [pos, setPos] = useState(() => (n > 1 ? mod(i) + 1 : 0));
+  const [anim, setAnim] = useState(true);
+  const prev = useRef(i);
+  const prevN = useRef(n);
+  useEffect(() => {
+    const d = i - prev.current;
+    prev.current = i;
+    if (prevN.current !== n) {
+      prevN.current = n;
+      setAnim(false);
+      setPos(n > 1 ? mod(i) + 1 : 0);
+      return;
+    }
+    if (!d || n < 2) return;
+    setAnim(true);
+    setPos((p) => {
+      const base = p <= 0 ? n : p >= n + 1 ? 1 : p;
+      return Math.max(0, Math.min(n + 1, base + Math.sign(d)));
+    });
+  }, [i, n]);
+  const settle = () => {
+    if (pos === 0) { setAnim(false); setPos(n); }
+    else if (pos === n + 1) { setAnim(false); setPos(1); }
+  };
+  // transitionend 가 안 오는 경우(탭 전환 등)를 대비해 시간으로도 정리한다
+  useEffect(() => {
+    if (pos !== 0 && pos !== n + 1) return;
+    const t = window.setTimeout(settle, 400);
+    return () => window.clearTimeout(t);
+  });
+  const items = n > 1 ? [<Fragment key="loop-last">{children[n - 1]}</Fragment>, ...children, <Fragment key="loop-first">{children[0]}</Fragment>] : children;
+  return (
+    <div className={className} style={{ transform: `translateX(-${pos * 100}%)`, transition: anim ? undefined : "none" }} onTransitionEnd={(e) => e.target === e.currentTarget && settle()}>
+      {items}
+    </div>
   );
 }
