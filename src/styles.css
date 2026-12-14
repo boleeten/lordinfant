@@ -735,3 +735,9 @@ button.tc-box:disabled { opacity: .35; }
 .tc-grid thead tr:last-child th { top: 31px; }
 .tc-grid.single thead tr:last-child th { top: 0; }
 @media (max-width: 600px) { .tc-box { width: 22px; height: 22px; } .tc { min-width: 34px; padding: 12px 2px; } .tc-h { padding: 10px 2px; } }
+/* 관리자 1년 체크표: 학생 출결현황 표의 체크 원(.mark)과 같은 크기·여백 */
+.tc-grid:not(.single) .tc { padding: 8px 4px; min-width: 40px; }
+.tc-grid:not(.single) td.stick { padding-top: 8px; padding-bottom: 8px; }
+.tc-grid:not(.single) .tc-h { padding: 8px 4px; font-size: 11px; font-weight: 600; }
+.tc-grid:not(.single) .tc-box { width: 24px; height: 24px; border-radius: 12px; }
+.tc-grid:not(.single) .tc-box.auto.on { background: var(--success); opacity: 1; }
