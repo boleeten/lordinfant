@@ -68,6 +68,25 @@ export function MessagePopup({ base }: { base: Base }) {
   const firstImgs = show.map((m) => m.images[0]).filter(Boolean) as string[];
   const urls = useImageUrls(firstImgs);
   const tall = firstImgs.length > 0;
+  // 사진을 미리 받아 두고, 첫 사진이 준비되면(최대 4초 기다림) 팝업을 띄운다. 빈 칸이 먼저 보이지 않게.
+  const [ready, setReady] = useState(false);
+  const firstUrl = firstImgs[0] ? urls[firstImgs[0]] : undefined;
+  useEffect(() => {
+    for (const p of firstImgs) if (urls[p]) { const im = new Image(); im.src = urls[p]; }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Object.values(urls).join("|")]);
+  useEffect(() => {
+    if (ready) return;
+    if (!firstImgs.length) { setReady(true); return; }
+    const t = window.setTimeout(() => setReady(true), 4000);
+    if (firstUrl) {
+      const im = new Image();
+      im.onload = im.onerror = () => setReady(true);
+      im.src = firstUrl;
+      if (im.complete) setReady(true);
+    }
+    return () => window.clearTimeout(t);
+  }, [ready, firstUrl, firstImgs.length]);
   // i 는 넘긴 횟수를 계속 더해 간다(한 방향으로 계속 넘기기 위해). 지금 몇 번째인지는 n 으로 나눈 나머지.
   const cur = n ? ((i % n) + n) % n : 0;
   const go = (step: number) => setI((x) => x + step);
@@ -77,7 +96,7 @@ export function MessagePopup({ base }: { base: Base }) {
     const t = window.setTimeout(() => setI((x) => x + 1), ROLL_MS);
     return () => window.clearTimeout(t);
   }, [n, paused, cur]);
-  if (!n) return null;
+  if (!n || !ready) return null;
   const later = () => {
     const ids = [...new Set([...hidden, ...unread.map((m) => m.id)])];
     setLater(ids);
