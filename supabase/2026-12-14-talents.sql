@@ -47,11 +47,11 @@ create trigger guard_talent before insert on infant.talents for each row execute
 
 -- 보기·체크·사용·취소: 관리자 또는 그 학생 반을 맡은 교사. 고치기(update)는 없다 (지우고 다시 넣는다)
 drop policy if exists talents_read on infant.talents;
-create policy talents_read on infant.talents for select to authenticated using (is_admin() or teaches_student(student_id));
+create policy talents_read on infant.talents for select to authenticated using (is_admin() or is_staff() or teaches_student(student_id));
 drop policy if exists talents_insert on infant.talents;
-create policy talents_insert on infant.talents for insert to authenticated with check (author_id = auth.uid() and (is_admin() or teaches_student(student_id)));
+create policy talents_insert on infant.talents for insert to authenticated with check (author_id = auth.uid() and (is_admin() or is_staff() or teaches_student(student_id)));
 drop policy if exists talents_delete on infant.talents;
-create policy talents_delete on infant.talents for delete to authenticated using (is_admin() or teaches_student(student_id));
+create policy talents_delete on infant.talents for delete to authenticated using (is_admin() or is_staff() or teaches_student(student_id));
 
 grant select, insert, delete on infant.talents to authenticated;
 grant all on infant.talents to service_role;

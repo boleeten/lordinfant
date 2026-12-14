@@ -309,7 +309,7 @@ create policy sessions_write on infant.sessions for all to authenticated
 drop policy if exists notes_read on infant.visit_notes;
 create policy notes_read on infant.visit_notes for select to authenticated using (has_role('super') or teaches_student(student_id));
 drop policy if exists notes_insert on infant.visit_notes;
-create policy notes_insert on infant.visit_notes for insert to authenticated with check (author_id = auth.uid() and (is_admin() or teaches_student(student_id)));
+create policy notes_insert on infant.visit_notes for insert to authenticated with check (author_id = auth.uid() and (is_admin() or is_staff() or teaches_student(student_id)));
 drop policy if exists notes_update on infant.visit_notes;
 create policy notes_update on infant.visit_notes for update to authenticated using (author_id = auth.uid() or is_admin()) with check (author_id = auth.uid() or is_admin());
 
@@ -499,11 +499,11 @@ create trigger guard_talent before insert on infant.talents for each row execute
 
 -- 보기·체크·사용·취소: 관리자 또는 그 학생 반을 맡은 교사. 고치기(update)는 없다 (지우고 다시 넣는다)
 drop policy if exists talents_read on infant.talents;
-create policy talents_read on infant.talents for select to authenticated using (is_admin() or teaches_student(student_id));
+create policy talents_read on infant.talents for select to authenticated using (is_admin() or is_staff() or teaches_student(student_id));
 drop policy if exists talents_insert on infant.talents;
-create policy talents_insert on infant.talents for insert to authenticated with check (author_id = auth.uid() and (is_admin() or teaches_student(student_id)));
+create policy talents_insert on infant.talents for insert to authenticated with check (author_id = auth.uid() and (is_admin() or is_staff() or teaches_student(student_id)));
 drop policy if exists talents_delete on infant.talents;
-create policy talents_delete on infant.talents for delete to authenticated using (is_admin() or teaches_student(student_id));
+create policy talents_delete on infant.talents for delete to authenticated using (is_admin() or is_staff() or teaches_student(student_id));
 
 -- ───────── 표 접근 권한 ─────────
 -- 새 Supabase 프로젝트는 표 권한을 자동으로 주지 않을 수 있어 직접 준다. 실제로 보이는 줄은 위의 RLS 정책이 정한다.

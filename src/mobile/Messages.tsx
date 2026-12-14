@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { fmtDateTimeKo, todayISO } from "../lib/date";
-import { inboxOf } from "../lib/messages";
+import { inboxOf, useImageUrls } from "../lib/messages";
 import { deleteMyMessages, markMessageRead, useData, useMe } from "../lib/store";
 import { toast } from "../lib/remote";
 import { Badge, Button, Icon, Sheet } from "../ui";
@@ -46,6 +46,10 @@ export function MessagePopup({ base }: { base: Base }) {
   const [paused, setPaused] = useState(false);
   const touchX = useRef<number | null>(null);
   const n = show.length;
+  // 사진(축복기도문 등)이 있는 메세지는 사진을 크게 보여 준다
+  const firstImgs = show.map((m) => m.images[0]).filter(Boolean) as string[];
+  const urls = useImageUrls(firstImgs);
+  const tall = firstImgs.length > 0;
   const cur = Math.min(i, Math.max(0, n - 1));
   const go = (step: number) => setI((x) => (Math.min(x, n - 1) + step + n) % n);
   // 여러 건이면 자동으로 넘긴다. 직접 넘기면 그때부터 다시 4초를 센다.
@@ -62,7 +66,7 @@ export function MessagePopup({ base }: { base: Base }) {
   };
   const open = () => nav(`${base}/messages/${show[cur].id}`);
   return (
-    <Sheet onClose={later}>
+    <Sheet onClose={later} className={tall ? "sheet-tall" : ""}>
       <div className="row g8">
         <span className="icon-btn soft" style={{ background: "var(--soft)", color: "var(--primary-text)" }}><Icon name="mail" /></span>
         <div className="col g2 grow">
@@ -90,7 +94,14 @@ export function MessagePopup({ base }: { base: Base }) {
           {show.map((m, k) => (
             <button key={m.id} type="button" className="msg-pop-card" aria-roledescription="slide" aria-label={`${k + 1} / ${n}: ${m.title}`} aria-hidden={k !== cur} tabIndex={k === cur ? 0 : -1} onClick={() => nav(`${base}/messages/${m.id}`)}>
               <span className="row g6"><Badge tone="error">NEW</Badge><strong className="sb grow ellipsis">{m.title}</strong></span>
-              <span className="msg-clamp">{m.body ? preview(m.body) : "내용 없이 사진·링크만 있는 메세지입니다."}</span>
+              {m.images[0] ? (
+                <span className="msg-pop-img">
+                  {urls[m.images[0]] ? <img src={urls[m.images[0]]} alt={`${m.title} 사진`} /> : <span className="muted t-xs">사진 불러오는 중…</span>}
+                  {m.images.length > 1 && <span className="msg-pop-more">+{m.images.length - 1}</span>}
+                </span>
+              ) : (
+                <span className="msg-clamp">{m.body ? preview(m.body) : "내용 없이 링크만 있는 메세지입니다."}</span>
+              )}
               <span className="row g8 t-xs muted">
                 {fmtDateTimeKo(m.createdAt)}
                 {m.images.length > 0 && <span className="row g2"><Icon name="image" size={13} />{m.images.length}</span>}
@@ -109,7 +120,7 @@ export function MessagePopup({ base }: { base: Base }) {
       )}
       <div className="row g8">
         <Button variant="outline" size="l" onClick={later}>나중에 보기</Button>
-        <Button size="l" className="grow" onClick={open}>자세히 보기</Button>
+        <Button size="l" className="grow" onClick={open}>{show[cur]?.images.length ? "크게 보기" : "자세히 보기"}</Button>
       </div>
     </Sheet>
   );

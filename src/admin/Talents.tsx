@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { currentSunday, todayISO } from "../lib/date";
 import { toast } from "../lib/remote";
 import { attendingStudents, download, homeroomName, toCSV } from "../lib/stats";
-import { classLabel, classShort, halfReset, resetTalentHalf, undoTalentReset, useData } from "../lib/store";
+import { classLabel, classShort, halfReset, useMe, resetTalentHalf, undoTalentReset, useData } from "../lib/store";
 import { talentOf, talentYear, TALENT, type TalentYear } from "../lib/talents";
 import type { Student } from "../lib/types";
 import { Button, Icon, Modal, Seg } from "../ui";
@@ -28,6 +28,8 @@ export function Talents() {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<SortKey>("name");
   const [bulk, setBulk] = useState(false);
+  const me = useMe();
+  const canReset = !!me && (me.roles.includes("admin") || me.roles.includes("super")); // 리셋은 관리자만 (행정팀원은 체크·수정만)
   const [view, setView] = useState<"month" | "year">("month");
   const map = useMemo(() => talentYear(d, year), [d, year]);
 
@@ -69,7 +71,7 @@ export function Talents() {
             <label className="input m" style={{ width: 180 }}><Icon name="search" size={16} /><input placeholder="학생 이름" value={q} onChange={(e) => setQ(e.target.value)} aria-label="학생 이름 검색" /></label>
           </div>
           <div className="row g8 wrap">
-            <Button variant="outline" onClick={() => setBulk(true)}><Icon name="refresh" size={16} />반기 리셋</Button>
+            {canReset && <Button variant="outline" onClick={() => setBulk(true)}><Icon name="refresh" size={16} />반기 리셋</Button>}
             <Button variant="outline" onClick={exportCsv}><Icon name="download" size={16} />Excel 다운로드</Button>
           </div>
         </div>

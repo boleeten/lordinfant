@@ -40,7 +40,7 @@ const MENU = [
 ] as const;
 
 /** 행정팀원에게 보이는 메뉴 */
-const STAFF_MENU = ["check", "students", "attendance"];
+const STAFF_MENU = ["check", "students", "attendance", "talents"];
 const adminRole = (u: User) => (u.roles.includes("super") ? "최고 관리자" : isStaffOnly(u) ? "행정팀원" : "일반 관리자");
 
 let openSidebar: (() => void) | null = null;
@@ -312,6 +312,7 @@ export default function AdminApp() {
           <Route path="check" element={<QuickCheck />} />
           <Route path="students" element={<Students />} />
           <Route path="attendance" element={<StudentAttendance />} />
+          <Route path="talents" element={<Talents />} />
           <Route path="*" element={<Navigate to="/admin/check" replace />} />
         </Routes>
         ) : (

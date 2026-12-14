@@ -204,12 +204,12 @@ function useEscape(onClose: () => void) {
   }, [onClose]);
 }
 
-export function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+export function Sheet({ onClose, children, className }: { onClose: () => void; children: ReactNode; className?: string }) {
   useEscape(onClose);
   useScrollLock();
   return (
     <div className="backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div className={`sheet ${className ?? ""}`} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <span className="grab" />
         {children}
       </div>

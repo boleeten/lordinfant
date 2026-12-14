@@ -1106,7 +1106,7 @@ export function resetDemo() {
 export function canTalent(studentId: string): boolean {
   const u = data.users.find((x) => x.id === userId);
   if (!u?.active) return false;
-  if (u.roles.includes("admin") || u.roles.includes("super")) return true;
+  if (u.roles.includes("admin") || u.roles.includes("super") || u.roles.includes("staff")) return true; // 행정팀원도 체크·수정
   const s = data.students.find((x) => x.id === studentId);
   return !!s && data.assignments.some((a) => a.userId === u.id && a.classId === s.classId);
 }
