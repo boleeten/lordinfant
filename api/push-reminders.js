@@ -56,6 +56,16 @@ export default async function handler(req, res) {
   if (body.test) {
     const { data: me } = token ? await sb.auth.getUser(token) : { data: null };
     if (!me?.user) return res.status(401).json({ error: "로그인이 필요합니다." });
+    // 키 점검: 서버의 비밀키·공개키가 한 쌍인지, 앱(VITE_)에 넣은 공개키와 같은지
+    try {
+      const ec = (await import("node:crypto")).createECDH("prime256v1");
+      ec.setPrivateKey(Buffer.from(VAPID_PRIVATE_KEY.trim(), "base64url"));
+      const derived = ec.getPublicKey().toString("base64url");
+      if (derived !== VAPID_PUBLIC_KEY.trim()) return res.status(500).json({ error: "서버의 VAPID_PUBLIC_KEY 와 VAPID_PRIVATE_KEY 가 한 쌍이 아닙니다. Vercel 환경 변수를 같은 쌍으로 다시 넣어 주세요." });
+      if (body.key && body.key.trim() !== derived) return res.status(500).json({ error: "앱의 VITE_VAPID_PUBLIC_KEY 와 서버 키가 다릅니다. Vercel 환경 변수 VITE_VAPID_PUBLIC_KEY 를 서버 VAPID_PUBLIC_KEY 와 같은 값으로 넣고 다시 배포해 주세요." });
+    } catch (e) {
+      return res.status(500).json({ error: `서버 VAPID 키 형식이 올바르지 않습니다. (${e.message})` });
+    }
     const { data: subs } = await sb.from("push_subscriptions").select("endpoint, subscription").eq("user_id", me.user.id);
     if (!subs?.length) return res.status(400).json({ error: "이 계정에 등록된 기기가 없습니다. 내 정보에서 '푸시 알림'을 한 번 더 눌러 이 기기를 등록해 주세요." });
     let sent = 0;

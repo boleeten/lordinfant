@@ -51,7 +51,7 @@ export async function enablePush(userId: string): Promise<{ ok: boolean; message
 export async function sendTestNotification(url: string): Promise<{ ok: boolean; message: string }> {
   if (!pushSupported() || Notification.permission !== "granted") return { ok: false, message: "먼저 푸시 알림을 허용해 주세요." };
   if (remoteEnabled && VAPID_PUBLIC_KEY) {
-    const r = await remote.api<{ sent: number }>("push-reminders", "POST", { test: true, url });
+    const r = await remote.api<{ sent: number }>("push-reminders", "POST", { test: true, url, key: VAPID_PUBLIC_KEY });
     if (typeof r === "string") return { ok: false, message: r };
     return { ok: true, message: "서버에서 테스트 알림을 보냈습니다. 몇 초 안에 알림이 오는지 확인해 주세요. 앱을 닫거나 화면을 꺼 두어도 와야 정상입니다." };
   }
