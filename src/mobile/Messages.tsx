@@ -66,7 +66,7 @@ export function MessagePopup({ base }: { base: Base }) {
   const n = show.length;
   // 사진(축복기도문 등)이 있는 메세지는 사진을 크게 보여 준다
   const firstImgs = show.map((m) => m.images[0]).filter(Boolean) as string[];
-  const urls = useImageUrls(firstImgs);
+  const urls = useImageUrls(firstImgs, true); // 팝업은 작은 사진으로 빨리 띄운다
   const tall = firstImgs.length > 0;
   // 사진을 미리 받아 두고, 첫 사진이 준비되면(최대 4초 기다림) 팝업을 띄운다. 빈 칸이 먼저 보이지 않게.
   const [ready, setReady] = useState(false);
