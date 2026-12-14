@@ -1,14 +1,14 @@
 // 달란트 (영아부 전용) 계산. 기획: docs/달란트-기획안.md
 // - 출석 1코인: 출석 기록(studentMarks 의 "P")으로 계산한다. 따로 저장하지 않는다.
-// - 말씀 암송 2코인(한 달 2번까지), 축복기도문 3코인(한 달 3번까지): talents 표에 한 번 = 한 줄
+// - 말씀 암송 1코인(한 달 2번까지), 축복기도문 1코인(한 달 3번까지): talents 표에 한 번 = 한 줄
 // - 사용(차감): talents 표에 음수로 저장. 시상 합계(상·하반기·전체)는 모은 코인만 센다.
 // - 잔액은 해마다 0에서 시작한다: 그해 모은 코인 − 그해 쓴 코인
 import type { Data, Talent, TalentKind } from "./types";
 
 export const TALENT = {
   attend: 1,
-  verse: { coin: 2, max: 2, label: "말씀 암송" },
-  prayer: { coin: 3, max: 3, label: "축복기도문" },
+  verse: { coin: 1, max: 2, label: "말씀 암송" },
+  prayer: { coin: 1, max: 3, label: "축복기도문" },
 } as const;
 
 export type EarnKind = "verse" | "prayer";

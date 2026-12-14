@@ -467,7 +467,7 @@ create table if not exists infant.talents (
   memo text check (memo is null or char_length(memo) <= 40),
   author_id uuid not null references infant.profiles (id),
   created_at timestamptz not null default now(),
-  check ((kind = 'verse' and amount = 2) or (kind = 'prayer' and amount = 3) or (kind = 'spend' and amount < 0) or (kind = 'bonus' and amount > 0))
+  check ((kind in ('verse', 'prayer') and amount = 1) or (kind = 'spend' and amount < 0) or (kind = 'bonus' and amount > 0))
 );
 create index if not exists talents_student_idx on infant.talents (student_id, date);
 alter table infant.talents enable row level security;

@@ -8,7 +8,7 @@ import { KIND_LABEL, monthCount, TALENT, talentOf, talentYear, type EarnKind } f
 import { formatPhone, PARENT_REQUIRED } from "./phone";
 import { attendsClass, type MessageLink, type TeacherMessage, type AppNotification, type AssignKind, type ClassRoom, type Data, type Mark, type Note, type NoteComment, type Role, type Student, type StudentStatus, type Talent, type User } from "./types";
 
-const DATA_KEY = "infant-demo-v3";
+const DATA_KEY = "infant-demo-v4";
 const SESSION_KEY = "infant-session";
 
 let data: Data = load();

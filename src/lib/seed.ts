@@ -247,7 +247,7 @@ export function buildSeed(): Data {
     for (const s of students) {
       if (s.status !== "등록" || studentMarks[`${dt}|${s.id}`] !== "P") continue;
       const homeroom = assignments.find((a) => a.classId === s.classId && a.kind === "담임")?.userId ?? "u_pastor_han";
-      for (const [kind, coin, max, p] of [["verse", 2, 2, 0.3], ["prayer", 3, 3, 0.35]] as const) {
+      for (const [kind, coin, max, p] of [["verse", 1, 2, 0.3], ["prayer", 1, 3, 0.35]] as const) {
         const k = `${s.id}|${kind}|${dt.slice(0, 7)}`;
         if ((tCount.get(k) ?? 0) >= max || r() > p) continue;
         tCount.set(k, (tCount.get(k) ?? 0) + 1);
