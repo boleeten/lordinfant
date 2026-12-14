@@ -48,7 +48,7 @@ export function TalentCells({ student, month, sundays, first }: { student: Stude
           disabled={!can || (!on && i > n)}
           onClick={() => say(on ? undoTalent(student.id, kind, month) : addTalent(student.id, kind, talentDateFor(month)))}
         >
-          {on && <Icon name="check" size={16} stroke={3} />}
+          {on && <Icon name="check" size={13} stroke={3} />}
         </button>
       </td>
     );
@@ -59,7 +59,7 @@ export function TalentCells({ student, month, sundays, first }: { student: Stude
         const p = d.studentMarks[`${dt}|${student.id}`] === "P";
         return (
           <td key={dt} className={`tc ${first && i === 0 ? "tc-sep" : ""}`}>
-            <span className={`tc-box auto ${p ? "on" : ""}`} title="출석체크하면 자동으로 체크됩니다">{p && <Icon name="check" size={16} stroke={3} />}</span>
+            <span className={`tc-box auto ${p ? "on" : ""}`} title="출석체크하면 자동으로 체크됩니다">{p && <Icon name="check" size={13} stroke={3} />}</span>
           </td>
         );
       })}
