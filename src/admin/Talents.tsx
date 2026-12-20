@@ -4,12 +4,12 @@ import { currentSunday, todayISO } from "../lib/date";
 import { toast } from "../lib/remote";
 import { attendingStudents, download, homeroomName, toCSV } from "../lib/stats";
 import { classLabel, classShort, halfReset, useMe, resetTalentHalf, undoTalentReset, useData } from "../lib/store";
-import { talentOf, talentYear, TALENT, type TalentYear } from "../lib/talents";
+import { talentOf, talentYear, TALENT } from "../lib/talents";
 import type { Student } from "../lib/types";
 import { Button, Icon, Modal, Seg } from "../ui";
 import { TalentGrid } from "../mobile/Talent";
 import { Page } from "./AdminApp";
-import { classOf, Kpi, SelectBox } from "./Manage";
+import { classOf, SelectBox } from "./Manage";
 
 type SortKey = "name" | "first" | "second" | "total" | "spent" | "balance";
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
@@ -37,8 +37,6 @@ export function Talents() {
     .filter((s) => (!classId || s.classId === classId) && (!q.trim() || s.name.includes(q.trim())))
     .map((s) => ({ s, t: talentOf(map, s.id), c: classOf(d, s) }))
     .sort((a, b) => (sort === "name" ? a.s.classId.localeCompare(b.s.classId) || a.s.name.localeCompare(b.s.name, "ko") : (b.t[sort] as number) - (a.t[sort] as number) || a.s.name.localeCompare(b.s.name, "ko")));
-  const sum = (k: keyof TalentYear) => rows.reduce((a, r) => a + (r.t[k] as number), 0);
-  const top = (k: "first" | "second") => [...rows].sort((a, b) => b.t[k] - a.t[k])[0];
 
   const exportCsv = () =>
     download(
@@ -52,16 +50,9 @@ export function Talents() {
   const Th = ({ k, children }: { k: SortKey; children: string }) => (
     <th className="c" style={{ cursor: "pointer", whiteSpace: "nowrap" }} onClick={() => setSort(k)} aria-sort={sort === k ? "descending" : "none"}>{children}{sort === k ? " ▼" : ""}</th>
   );
-  const firstTop = top("first");
-  const secondTop = top("second");
 
   return (
     <Page title="달란트 현황" sub={`출석 ${TALENT.attend}코인 · 말씀 암송 ${TALENT.verse.coin}코인(한 달 ${TALENT.verse.max}번) · 축복기도문 ${TALENT.prayer.coin}코인(한 달 ${TALENT.prayer.max}번)`}>
-      <div className="grid kpis-3">
-        <Kpi label="상반기 모은 코인" value={`${sum("first")}`} sub={firstTop && firstTop.t.first ? `최고 ${firstTop.s.name} ${firstTop.t.first}코인` : "기록 없음"} icon="coin" tone="warm" />
-        <Kpi label="하반기 모은 코인" value={`${sum("second")}`} sub={secondTop && secondTop.t.second ? `최고 ${secondTop.s.name} ${secondTop.t.second}코인` : "기록 없음"} icon="coin" tone="warm" />
-        <Kpi label="지금 달란트" value={`${sum("balance")}`} sub={`올해 모은 ${sum("total")} · 리셋 ${sum("spent")}`} icon="coin" tone="success" />
-      </div>
       <section className="panel">
         <div className="row between wrap g8">
           <div className="filters">
