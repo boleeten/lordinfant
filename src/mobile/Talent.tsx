@@ -1,5 +1,5 @@
 // 달란트 (영아부 전용). 기획: docs/달란트-기획안.md
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { addWeeks, currentSunday, fmtDot, fmtMD, sundaysOfMonth, todayISO } from "../lib/date";
 import { toast } from "../lib/remote";
 import { roster } from "../lib/stats";
@@ -19,12 +19,16 @@ export function talentDateFor(month: string): string {
   return list[list.length - 1] ?? `${month}-01`;
 }
 
-/** 표 머리글: 출석(주일별) | 패밀리타임(주일별) | 축복1~3 | 암송1~2 */
+/** 표 머리글: 주일마다 출석·패밀리타임 한 묶음 | 축복1~3 | 암송1~2 */
 export function TalentHead({ sundays, first }: { sundays: string[]; first?: boolean }) {
   return (
     <>
-      {sundays.map((dt, i) => <th key={dt} className={`tc-h ${first && i === 0 ? "tc-sep" : ""}`}>출석<span className="t-xs muted">{fmtMD(dt)}</span></th>)}
-      {sundays.map((dt, i) => <th key={`f${dt}`} className={`tc-h ${i === 0 ? "tc-sep" : ""}`}>패밀리<span className="t-xs muted">{fmtMD(dt)}</span></th>)}
+      {sundays.map((dt, i) => (
+        <Fragment key={dt}>
+          <th className={`tc-h ${first || i > 0 ? "tc-sep" : ""}`}>출석<span className="t-xs muted">{fmtMD(dt)}</span></th>
+          <th className="tc-h">패밀리<span className="t-xs muted">{fmtMD(dt)}</span></th>
+        </Fragment>
+      ))}
       {Array.from({ length: TALENT.prayer.max }, (_, i) => <th key={`p${i}`} className={`tc-h ${i === 0 ? "tc-sep" : ""}`}>축복{i + 1}</th>)}
       {Array.from({ length: TALENT.verse.max }, (_, i) => <th key={`v${i}`} className={`tc-h ${i === 0 ? "tc-sep" : ""}`}>암송{i + 1}</th>)}
     </>
@@ -61,12 +65,14 @@ export function TalentCells({ student, month, sundays, first }: { student: Stude
       {sundays.map((dt, i) => {
         const p = d.studentMarks[`${dt}|${student.id}`] === "P";
         return (
-          <td key={dt} className={`tc ${first && i === 0 ? "tc-sep" : ""}`}>
-            <span className={`tc-box auto ${p ? "on" : ""}`} title="출석체크하면 자동으로 체크됩니다">{p && <Icon name="check" size={13} stroke={3} />}</span>
-          </td>
+          <Fragment key={dt}>
+            <td className={`tc ${first || i > 0 ? "tc-sep" : ""}`}>
+              <span className={`tc-box auto ${p ? "on" : ""}`} title="출석체크하면 자동으로 체크됩니다">{p && <Icon name="check" size={13} stroke={3} />}</span>
+            </td>
+            {box("family", 0, false, dt)}
+          </Fragment>
         );
       })}
-      {sundays.map((dt, i) => box("family", 0, i === 0, dt))}
       {Array.from({ length: TALENT.prayer.max }, (_, i) => box("prayer", i))}
       {Array.from({ length: TALENT.verse.max }, (_, i) => box("verse", i))}
     </>
@@ -102,7 +108,7 @@ export function TalentQuick({ student, date }: { student: Student; date: string 
   );
 }
 
-/** 학생 × (월마다 출석 날짜·패밀리타임 날짜·축복1~3·암송1~2) 체크표. 교사 달란트 화면(한 달)과 관리자 달란트 현황(1년)이 함께 쓴다 */
+/** 학생 × (월마다 주일별 출석+패밀리타임·축복1~3·암송1~2) 체크표. 교사 달란트 화면(한 달)과 관리자 달란트 현황(1년)이 함께 쓴다 */
 export function TalentGrid({ students, year, months, onOpen, totals }: { students: Student[]; year: number; months: number[]; onOpen?: (s: Student) => void; totals?: boolean }) {
   const d = useData();
   const map = useMemo(() => talentYear(d, year), [d, year]);
