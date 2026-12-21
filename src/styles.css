@@ -616,6 +616,8 @@ table.tbl { width: 100%; border-collapse: collapse; }
    가로 스크롤바가 자리를 차지하면 표가 그만큼 잘려 세로 스크롤이 생기므로 스크롤바는 숨긴다 */
 .year-wrap.tc-wrap { flex: none; max-height: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .year-wrap.tc-wrap::-webkit-scrollbar { display: none; }
+/* 이름(최대 5자)과 지금 달란트만 있으므로 이름 칸을 좁게 */
+.year-wrap.tc-wrap .s1 { width: 92px; min-width: 92px; max-width: 92px; padding-left: 12px; padding-right: 8px; }
 .drag-x { cursor: grab; user-select: none; -webkit-user-select: none; }
 .drag-x.dragging { cursor: grabbing; }
 

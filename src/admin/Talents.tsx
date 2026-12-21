@@ -69,7 +69,7 @@ export function Talents() {
         <span className="t-xs muted">상반기·하반기·전체는 모은 코인만 셉니다(시상 기준). "지금" 달란트는 상반기·하반기 리셋을 하면 0이 됩니다. 칸을 누르면 바로 체크됩니다.</span>
         {view === "month" && (
           <div className="tablewrap year-wrap" ref={(el) => { if (el && !el.dataset.scrolled) { el.dataset.scrolled = "1"; el.scrollLeft = el.scrollWidth; } }}>
-            <TalentGrid students={rows.map((r) => r.s)} year={year} months={Array.from({ length: year === thisYear ? +currentSunday().slice(5, 7) : 12 }, (_, i) => i + 1)} totals />
+            <TalentGrid students={rows.map((r) => r.s)} year={year} months={Array.from({ length: year === thisYear ? +currentSunday().slice(5, 7) : 12 }, (_, i) => i + 1)} totals showClass />
             {rows.length === 0 && <p className="empty">조건에 맞는 학생이 없습니다.</p>}
           </div>
         )}

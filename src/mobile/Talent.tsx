@@ -131,7 +131,7 @@ function dragScroll(e: PointerEvent<HTMLElement>) {
 }
 
 /** 학생 × (월마다 주일별 출석+패밀리타임·축복1~3·암송1~2) 체크표. 교사 달란트 화면(한 달)과 관리자 달란트 현황(1년)이 함께 쓴다 */
-export function TalentGrid({ students, year, months, onOpen, totals }: { students: Student[]; year: number; months: number[]; onOpen?: (s: Student) => void; totals?: boolean }) {
+export function TalentGrid({ students, year, months, onOpen, totals, showClass }: { students: Student[]; year: number; months: number[]; onOpen?: (s: Student) => void; totals?: boolean; /** 여러 반이 섞인 목록(관리자)에서만 이름 아래에 반을 보여 준다 */ showClass?: boolean }) {
   const d = useData();
   const map = useMemo(() => talentYear(d, year), [d, year]);
   const cur = currentSunday();
@@ -159,7 +159,7 @@ export function TalentGrid({ students, year, months, onOpen, totals }: { student
           return (
             <tr key={s.id}>
               <td className="stick s1" style={onOpen ? { cursor: "pointer" } : undefined} onClick={onOpen ? () => onOpen(s) : undefined}>
-                <span className="col g2"><strong className="sb ellipsis">{s.name}</strong><span className="t-xs muted ellipsis">{c ? classShort(c) : ""} · 지금 {t.balance}</span></span>
+                <span className="col g2"><strong className="sb ellipsis">{s.name}</strong><span className="t-xs muted ellipsis">{showClass && c ? `${classShort(c)} · ` : ""}지금 {t.balance}</span></span>
               </td>
               {cols.map((col) => (
                 <TalentMonthCells key={col.m} student={s} month={col.key} sundays={col.sundays} coins={t.months[col.m - 1]} />
