@@ -88,19 +88,23 @@ export function TalentQuick({ student, date }: { student: Student; date: string 
       {(["family", "prayer", "verse"] as const).map((k) => {
         const n = periodCount(d, student.id, k, periodOf(k, date));
         const { max, per, label } = TALENT[k];
+        // 버튼의 횟수는 모두 한 달 기준. 패밀리타임은 그 달 주일 수(4~5)만큼 할 수 있다. 색은 이번 주에 체크했는지를 보여 준다
+        const month = date.slice(0, 7);
+        const shown = per === "week" ? periodCount(d, student.id, k, month) : n;
+        const shownMax = per === "week" ? max * sundaysOfMonth(+month.slice(0, 4), +month.slice(5)).length : max;
         return (
           <button
             key={k}
             type="button"
             className={`tq ${n > 0 ? "on" : ""}`}
             disabled={!can}
-            aria-label={`${student.name} ${label} +1, ${per === "week" ? "이번 주" : "이번 달"} ${n}/${max}`}
+            aria-label={`${student.name} ${label} +1, 이번 달 ${shown}/${shownMax}${per === "week" ? (n ? ", 이번 주 체크함" : ", 이번 주 체크 안 함") : ""}`}
             onClick={() => {
               if (n < max) return say(addTalent(student.id, k, date));
               toast(per === "week" ? `${fmtMD(date)} 주일 ${label}은 이미 체크했습니다. 일주일에 ${max}번까지입니다.` : `${+date.slice(5, 7)}월 ${label}은 ${max}번이 다 찼습니다.`);
             }}
           >
-            {k === "verse" ? "암송" : label} +1<small>{n}/{max}</small>
+            {k === "verse" ? "암송" : label} +1<small>{shown}/{shownMax}</small>
           </button>
         );
       })}
