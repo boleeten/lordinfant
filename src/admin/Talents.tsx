@@ -42,8 +42,8 @@ export function Talents() {
     download(
       `달란트_현황_${year}년.csv`,
       toCSV([
-        ["반", "이름", "담임", ...MONTHS.map((m) => `${m + 1}월`), "상반기", "하반기", "전체", "리셋", "지금 달란트", "출석 횟수", "암송 횟수", "기도문 횟수"],
-        ...rows.map(({ s, t, c }) => [c ? classShort(c) : "", s.name, homeroomName(d, s.classId), ...t.months, t.first, t.second, t.total, t.spent, t.balance, t.attend.reduce((a, b) => a + b, 0), t.verse.reduce((a, b) => a + b, 0), t.prayer.reduce((a, b) => a + b, 0)]),
+        ["반", "이름", "담임", ...MONTHS.map((m) => `${m + 1}월`), "상반기", "하반기", "전체", "리셋", "지금 달란트", "출석 횟수", "암송 횟수", "기도문 횟수", "패밀리타임 횟수"],
+        ...rows.map(({ s, t, c }) => [c ? classShort(c) : "", s.name, homeroomName(d, s.classId), ...t.months, t.first, t.second, t.total, t.spent, t.balance, t.attend.reduce((a, b) => a + b, 0), t.verse.reduce((a, b) => a + b, 0), t.prayer.reduce((a, b) => a + b, 0), t.family.reduce((a, b) => a + b, 0)]),
       ]),
     );
 
@@ -52,7 +52,7 @@ export function Talents() {
   );
 
   return (
-    <Page title="달란트 현황" sub={`출석 ${TALENT.attend}코인 · 말씀 암송 ${TALENT.verse.coin}코인(한 달 ${TALENT.verse.max}번) · 축복기도문 ${TALENT.prayer.coin}코인(한 달 ${TALENT.prayer.max}번)`}>
+    <Page title="달란트 현황" sub={`출석 ${TALENT.attend}코인 · 패밀리타임 ${TALENT.family.coin}코인(일주일 ${TALENT.family.max}번) · 말씀 암송 ${TALENT.verse.coin}코인(한 달 ${TALENT.verse.max}번) · 축복기도문 ${TALENT.prayer.coin}코인(한 달 ${TALENT.prayer.max}번)`}>
       <section className="panel">
         <div className="row between wrap g8">
           <div className="filters">
@@ -91,7 +91,7 @@ export function Talents() {
             <tbody>
               {rows.map(({ s, t, c }) => {
                 const cell = (m: number) => (
-                  <td key={m} className="mon num" title={`출석 ${t.attend[m]} · 암송 ${t.verse[m]} · 기도문 ${t.prayer[m]}`}>{t.months[m] || <span className="muted">-</span>}</td>
+                  <td key={m} className="mon num" title={`출석 ${t.attend[m]} · 암송 ${t.verse[m]} · 기도문 ${t.prayer[m]} · 패밀리타임 ${t.family[m]}`}>{t.months[m] || <span className="muted">-</span>}</td>
                 );
                 return (
                   <tr key={s.id}>

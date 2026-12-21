@@ -4,7 +4,7 @@ import { buildSeed, TEMP_PASSWORD } from "./seed";
 import { flushWrites, remote, remoteEnabled, toast, type LiveChange } from "./remote";
 import { fmtDot, todayISO } from "./date";
 import { blobToDataUrl } from "./image";
-import { KIND_LABEL, monthCount, TALENT, talentOf, talentYear, type EarnKind } from "./talents";
+import { KIND_LABEL, periodCount, periodOf, TALENT, talentOf, talentYear, type EarnKind } from "./talents";
 import { formatPhone, PARENT_REQUIRED } from "./phone";
 import { attendsClass, type MessageLink, type TeacherMessage, type AppNotification, type AssignKind, type ClassRoom, type Data, type Mark, type Note, type NoteComment, type Role, type Student, type StudentStatus, type Talent, type User } from "./types";
 
@@ -1113,11 +1113,11 @@ export function canTalent(studentId: string): boolean {
 
 const talentTarget = (studentId: string, date: string) => `${data.students.find((x) => x.id === studentId)?.name ?? "-"} · ${fmtDot(date)}`;
 
-/** 말씀 암송·축복기도문 체크 한 번 */
+/** 말씀 암송·축복기도문·패밀리타임 체크 한 번 */
 export function addTalent(studentId: string, kind: EarnKind, date: string): string | null {
   if (!canTalent(studentId)) return "이 학생의 달란트를 체크할 권한이 없습니다.";
   const rule = TALENT[kind];
-  if (monthCount(data, studentId, kind, date.slice(0, 7)) >= rule.max) return `${rule.label}은 한 달에 ${rule.max}번까지입니다.`;
+  if (periodCount(data, studentId, kind, periodOf(kind, date)) >= rule.max) return `${rule.label}은 ${rule.per === "week" ? "일주일" : "한 달"}에 ${rule.max}번까지입니다.`;
   const row: Talent = { id: uid(), studentId, date, kind, amount: rule.coin, memo: null, authorId: userId ?? "system", createdAt: now() };
   data.talents = [...(data.talents ?? []), row];
   remote.insert("talents", row);
@@ -1126,10 +1126,10 @@ export function addTalent(studentId: string, kind: EarnKind, date: string): stri
   return null;
 }
 
-/** 그 달의 체크 한 번을 취소한다 (가장 최근 것부터) */
-export function undoTalent(studentId: string, kind: EarnKind, month: string): string | null {
+/** 그 기간(달 또는 그 주 주일)의 체크 한 번을 취소한다 (가장 최근 것부터) */
+export function undoTalent(studentId: string, kind: EarnKind, period: string): string | null {
   if (!canTalent(studentId)) return "이 학생의 달란트를 고칠 권한이 없습니다.";
-  const list = (data.talents ?? []).filter((r) => r.studentId === studentId && r.kind === kind && r.date.startsWith(month)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const list = (data.talents ?? []).filter((r) => r.studentId === studentId && r.kind === kind && r.date.startsWith(period)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   if (!list.length) return null;
   return removeTalent(list[0].id);
 }

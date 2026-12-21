@@ -167,7 +167,7 @@ export interface Settings {
 }
 
 /** 달란트 (영아부 전용). 출석 코인은 출석 기록으로 계산하고 여기 저장하지 않는다. */
-export type TalentKind = "verse" | "prayer" | "spend" | "bonus";
+export type TalentKind = "verse" | "prayer" | "family" | "spend" | "bonus";
 export interface Talent {
   id: string;
   studentId: string;

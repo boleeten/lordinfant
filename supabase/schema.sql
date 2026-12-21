@@ -456,23 +456,23 @@ drop policy if exists ncom_delete on infant.note_comments;
 create policy ncom_delete on infant.note_comments for delete to authenticated using (author_id = auth.uid());
 
 -- ───────── 달란트 (영아부 전용, 2026-12-14) ─────────
--- 출석 1코인은 student_marks 로 계산하고 저장하지 않는다. 여기에는 암송(+2)·기도문(+3)·사용(음수)만 한 줄씩 넣는다.
+-- 출석 1코인은 student_marks 로 계산하고 저장하지 않는다. 여기에는 암송·기도문·패밀리타임(모두 +1)·사용(음수)만 한 줄씩 넣는다.
 -- 나중에 자유 코인을 쓰면 kind 'bonus' 를 쓴다.
 create table if not exists infant.talents (
   id text primary key,
   student_id text not null references infant.students (id) on delete cascade,
   date date not null,
-  kind text not null check (kind in ('verse', 'prayer', 'spend', 'bonus')),
+  kind text not null check (kind in ('verse', 'prayer', 'family', 'spend', 'bonus')),
   amount int not null,
   memo text check (memo is null or char_length(memo) <= 40),
   author_id uuid not null references infant.profiles (id),
   created_at timestamptz not null default now(),
-  check ((kind in ('verse', 'prayer') and amount = 1) or (kind = 'spend' and amount < 0) or (kind = 'bonus' and amount > 0))
+  check ((kind in ('verse', 'prayer', 'family') and amount = 1) or (kind = 'spend' and amount < 0) or (kind = 'bonus' and amount > 0))
 );
 create index if not exists talents_student_idx on infant.talents (student_id, date);
 alter table infant.talents enable row level security;
 
--- 한 달 한도(암송 2번, 기도문 3번)와 남은 코인보다 많이 쓰기를 DB에서도 막는다
+-- 한 달 한도(암송 2번, 기도문 3번), 일주일 한도(패밀리타임 1번, 일요일~토요일)와 남은 코인보다 많이 쓰기를 DB에서도 막는다
 create or replace function infant.guard_talent() returns trigger
 language plpgsql security definer set search_path = infant as $$
 declare n int; earned int; spent int; y int := extract(year from new.date);
@@ -483,6 +483,11 @@ begin
       where student_id = new.student_id and kind = new.kind and date_trunc('month', date) = date_trunc('month', new.date);
     if n >= (case new.kind when 'verse' then 2 else 3 end) then
       raise exception '이번 달 % 한도를 넘었습니다.', case new.kind when 'verse' then '말씀 암송' else '축복기도문' end;
+    end if;
+  elsif new.kind = 'family' then
+    if exists (select 1 from talents where student_id = new.student_id and kind = 'family'
+        and date - extract(dow from date)::int = new.date - extract(dow from new.date)::int) then
+      raise exception '패밀리타임은 일주일에 1번까지입니다.';
     end if;
   elsif new.kind = 'spend' then
     select coalesce(sum(amount) filter (where amount > 0), 0), coalesce(-sum(amount) filter (where amount < 0), 0) into earned, spent

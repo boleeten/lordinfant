@@ -4,7 +4,7 @@ import { addWeeks, currentSunday, fmtDot, fmtMD, sundaysOfMonth, todayISO } from
 import { toast } from "../lib/remote";
 import { roster } from "../lib/stats";
 import { addTalent, canTalent, classShort, halfReset, resetTalentHalf, undoTalent, undoTalentReset, useData } from "../lib/store";
-import { KIND_LABEL, monthCount, TALENT, talentHistory, talentOf, talentYear, type EarnKind } from "../lib/talents";
+import { KIND_LABEL, periodCount, periodOf, TALENT, talentHistory, talentOf, talentYear, type EarnKind } from "../lib/talents";
 import type { Student } from "../lib/types";
 import { Avatar, Button, Icon, Sheet } from "../ui";
 import { AppBar, ClassPicker, Phone, TEACHER_TABS, useMyClass } from "./Shell";
@@ -19,34 +19,37 @@ export function talentDateFor(month: string): string {
   return list[list.length - 1] ?? `${month}-01`;
 }
 
-/** 표 머리글: 출석(주일별) | 축복1~3 | 암송1~2 */
+/** 표 머리글: 출석(주일별) | 패밀리타임(주일별) | 축복1~3 | 암송1~2 */
 export function TalentHead({ sundays, first }: { sundays: string[]; first?: boolean }) {
   return (
     <>
       {sundays.map((dt, i) => <th key={dt} className={`tc-h ${first && i === 0 ? "tc-sep" : ""}`}>출석<span className="t-xs muted">{fmtMD(dt)}</span></th>)}
+      {sundays.map((dt, i) => <th key={`f${dt}`} className={`tc-h ${i === 0 ? "tc-sep" : ""}`}>패밀리<span className="t-xs muted">{fmtMD(dt)}</span></th>)}
       {Array.from({ length: TALENT.prayer.max }, (_, i) => <th key={`p${i}`} className={`tc-h ${i === 0 ? "tc-sep" : ""}`}>축복{i + 1}</th>)}
       {Array.from({ length: TALENT.verse.max }, (_, i) => <th key={`v${i}`} className={`tc-h ${i === 0 ? "tc-sep" : ""}`}>암송{i + 1}</th>)}
     </>
   );
 }
 
-/** 학생 한 명의 한 달 체크 칸들. 출석은 출석 기록을 그대로 보여 주고(자동), 축복·암송은 눌러서 체크한다 */
+/** 학생 한 명의 한 달 체크 칸들. 출석은 출석 기록을 그대로 보여 주고(자동), 패밀리타임·축복·암송은 눌러서 체크한다 */
 export function TalentCells({ student, month, sundays, first }: { student: Student; month: string; sundays: string[]; first?: boolean }) {
   const d = useData();
   const can = canTalent(student.id);
-  const box = (kind: EarnKind, i: number) => {
-    const n = monthCount(d, student.id, kind, month);
+  // week: 패밀리타임처럼 주마다 세는 항목은 그 주일 날짜, 없으면 한 달 단위
+  const box = (kind: EarnKind, i: number, sep = i === 0, week?: string) => {
+    const period = week ?? month;
+    const n = periodCount(d, student.id, kind, period);
     const on = i < n;
-    const label = `${TALENT[kind].label} ${i + 1}`;
+    const label = `${TALENT[kind].label} ${week ? fmtMD(week) : i + 1}`;
     return (
-      <td key={`${kind}${i}`} className={`tc ${i === 0 ? "tc-sep" : ""}`}>
+      <td key={`${kind}${week ?? i}`} className={`tc ${sep ? "tc-sep" : ""}`}>
         <button
           type="button"
           className={`tc-box ${on ? "on" : ""}`}
           aria-pressed={on}
           aria-label={`${student.name} ${label}`}
           disabled={!can || (!on && i > n)}
-          onClick={() => say(on ? undoTalent(student.id, kind, month) : addTalent(student.id, kind, talentDateFor(month)))}
+          onClick={() => say(on ? undoTalent(student.id, kind, period) : addTalent(student.id, kind, week ?? talentDateFor(month)))}
         >
           {on && <Icon name="check" size={13} stroke={3} />}
         </button>
@@ -63,35 +66,35 @@ export function TalentCells({ student, month, sundays, first }: { student: Stude
           </td>
         );
       })}
+      {sundays.map((dt, i) => box("family", 0, i === 0, dt))}
       {Array.from({ length: TALENT.prayer.max }, (_, i) => box("prayer", i))}
       {Array.from({ length: TALENT.verse.max }, (_, i) => box("verse", i))}
     </>
   );
 }
 
-/** 출석 탭: 축복기도문 +1 · 암송 +1 버튼 (그 주일 기준 달에서 센다). 한 달 횟수가 다 차면 다 찼다고만 알린다 */
+/** 출석 탭: 패밀리타임 +1 · 축복기도문 +1 · 암송 +1 버튼 (패밀리타임은 그 주, 나머지는 그 주일이 든 달에서 센다). 횟수가 다 차면 다 찼다고만 알린다 */
 export function TalentQuick({ student, date }: { student: Student; date: string }) {
   const d = useData();
-  const month = date.slice(0, 7);
   const can = canTalent(student.id);
   return (
     <>
-      {(["prayer", "verse"] as const).map((k) => {
-        const n = monthCount(d, student.id, k, month);
-        const max = TALENT[k].max;
+      {(["family", "prayer", "verse"] as const).map((k) => {
+        const n = periodCount(d, student.id, k, periodOf(k, date));
+        const { max, per, label } = TALENT[k];
         return (
           <button
             key={k}
             type="button"
             className={`tq ${n > 0 ? "on" : ""}`}
             disabled={!can}
-            aria-label={`${student.name} ${TALENT[k].label} +1, 이번 달 ${n}/${max}`}
+            aria-label={`${student.name} ${label} +1, ${per === "week" ? "이번 주" : "이번 달"} ${n}/${max}`}
             onClick={() => {
               if (n < max) return say(addTalent(student.id, k, date));
-              toast(`${month.slice(5).replace(/^0/, "")}월 ${TALENT[k].label}은 ${max}번이 다 찼습니다.`);
+              toast(per === "week" ? `${fmtMD(date)} 주일 ${label}은 이미 체크했습니다. 일주일에 ${max}번까지입니다.` : `${+date.slice(5, 7)}월 ${label}은 ${max}번이 다 찼습니다.`);
             }}
           >
-            {k === "prayer" ? "축복기도문" : "암송"} +1<small>{n}/{max}</small>
+            {k === "verse" ? "암송" : label} +1<small>{n}/{max}</small>
           </button>
         );
       })}
@@ -99,7 +102,7 @@ export function TalentQuick({ student, date }: { student: Student; date: string 
   );
 }
 
-/** 학생 × (월마다 출석 날짜·축복1~3·암송1~2) 체크표. 교사 달란트 화면(한 달)과 관리자 달란트 현황(1년)이 함께 쓴다 */
+/** 학생 × (월마다 출석 날짜·패밀리타임 날짜·축복1~3·암송1~2) 체크표. 교사 달란트 화면(한 달)과 관리자 달란트 현황(1년)이 함께 쓴다 */
 export function TalentGrid({ students, year, months, onOpen, totals }: { students: Student[]; year: number; months: number[]; onOpen?: (s: Student) => void; totals?: boolean }) {
   const d = useData();
   const map = useMemo(() => talentYear(d, year), [d, year]);
@@ -110,7 +113,7 @@ export function TalentGrid({ students, year, months, onOpen, totals }: { student
       <thead>
         {months.length > 1 && <tr className="month-row">
           <th className="stick s1" />
-          {cols.map((c) => <th key={c.m} data-m={c.m} colSpan={c.sundays.length + TALENT.prayer.max + TALENT.verse.max + 1} className="c month">{c.m}월</th>)}
+          {cols.map((c) => <th key={c.m} data-m={c.m} colSpan={c.sundays.length * 2 + TALENT.prayer.max + TALENT.verse.max + 1} className="c month">{c.m}월</th>)}
           {totals && <th colSpan={4} className="c month">합계</th>}
         </tr>}
         <tr>
@@ -161,7 +164,7 @@ export function TalentPage() {
       <AppBar title="달란트" back right={<ClassPicker />} />
       <div className="mbody">
         <strong className="t-base b">{year}년</strong>
-        <p className="t-xs muted">출석 1코인(자동) · 축복기도문 1코인(한 달 3번) · 말씀 암송 1코인(한 달 2번). 칸을 누르면 바로 저장됩니다. 출석 탭의 +1 버튼으로도 체크할 수 있습니다. 옆으로 밀면 1월부터 볼 수 있습니다.</p>
+        <p className="t-xs muted">출석 1코인(자동) · 패밀리타임 1코인(일주일 1번) · 축복기도문 1코인(한 달 3번) · 말씀 암송 1코인(한 달 2번). 칸을 누르면 바로 저장됩니다. 출석 탭의 +1 버튼으로도 체크할 수 있습니다. 옆으로 밀면 1월부터 볼 수 있습니다.</p>
         <div className="card tablewrap tc-wrap year-wrap" ref={(el) => {
           // 처음 열 때 이번 달 첫 칸이 이름 칸 바로 옆에 오게
           if (!el || el.dataset.scrolled) return;
