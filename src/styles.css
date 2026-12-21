@@ -612,6 +612,12 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .year-grid thead tr:last-child th.m-start { box-shadow: inset 1px 0 0 var(--border), inset 0 -1px 0 var(--border), inset 0 1px 0 var(--border); }
 .year-grid thead th.stick { z-index: 4; }
 @media (max-width: 860px) { .year-wrap { max-height: calc(100dvh - 120px); } }
+/* 교사 달란트 표: 표 안에는 좌우 스크롤만 둔다. 위아래는 화면 전체가 움직인다.
+   가로 스크롤바가 자리를 차지하면 표가 그만큼 잘려 세로 스크롤이 생기므로 스크롤바는 숨긴다 */
+.year-wrap.tc-wrap { flex: none; max-height: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.year-wrap.tc-wrap::-webkit-scrollbar { display: none; }
+.drag-x { cursor: grab; user-select: none; -webkit-user-select: none; }
+.drag-x.dragging { cursor: grabbing; }
 
 /* 심방노트 대화: 목사님 글은 왼쪽 파란 말풍선, 내 글은 오른쪽 회색 */
 .thread { display: flex; flex-direction: column; gap: 8px; }
@@ -725,7 +731,6 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .tl-grid thead tr:last-child th { top: 0; }
 .tl-grid tbody td.sum { position: relative; z-index: 0; }
 /* 달란트 체크표: 날짜·항목별 체크 칸 */
-.tc-wrap { overflow-x: auto; }
 .tc-tbl { border-collapse: collapse; width: 100%; }
 .tc-h { font-size: 12px; font-weight: 700; padding: 12px 6px; background: var(--primary-soft, #f6ecd8); white-space: nowrap; text-align: center; }
 .tc-h .t-xs { display: block; font-weight: 500; }

@@ -1,5 +1,5 @@
 // 달란트 (영아부 전용). 기획: docs/달란트-기획안.md
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type PointerEvent } from "react";
 import { addWeeks, currentSunday, fmtDot, fmtMD, sundaysOfMonth, todayISO } from "../lib/date";
 import { toast } from "../lib/remote";
 import { roster } from "../lib/stats";
@@ -108,6 +108,28 @@ export function TalentQuick({ student, date }: { student: Student; date: string 
   );
 }
 
+/** 표 머리글을 마우스로 잡고 끌면 표가 좌우로 움직인다. 손가락은 브라우저의 원래 스크롤에 맡긴다 */
+function dragScroll(e: PointerEvent<HTMLElement>) {
+  if (e.pointerType !== "mouse" || e.button !== 0) return;
+  const head = e.currentTarget;
+  const wrap = head.closest<HTMLElement>(".tablewrap");
+  if (!wrap) return;
+  e.preventDefault(); // 글자가 선택되지 않게
+  const x0 = e.clientX;
+  const left0 = wrap.scrollLeft;
+  const move = (ev: globalThis.PointerEvent) => { wrap.scrollLeft = left0 - (ev.clientX - x0); };
+  const end = () => {
+    head.classList.remove("dragging");
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", end);
+    window.removeEventListener("pointercancel", end);
+  };
+  head.classList.add("dragging");
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", end);
+  window.addEventListener("pointercancel", end);
+}
+
 /** 학생 × (월마다 주일별 출석+패밀리타임·축복1~3·암송1~2) 체크표. 교사 달란트 화면(한 달)과 관리자 달란트 현황(1년)이 함께 쓴다 */
 export function TalentGrid({ students, year, months, onOpen, totals }: { students: Student[]; year: number; months: number[]; onOpen?: (s: Student) => void; totals?: boolean }) {
   const d = useData();
@@ -116,7 +138,7 @@ export function TalentGrid({ students, year, months, onOpen, totals }: { student
   const cols = months.map((m) => ({ m, key: `${year}-${String(m).padStart(2, "0")}`, sundays: sundaysOfMonth(year, m).filter((x) => x <= cur) }));
   return (
     <table className={`tbl year-grid tc-tbl tc-grid ${months.length === 1 ? "single" : ""}`}>
-      <thead>
+      <thead className="drag-x" onPointerDown={dragScroll}>
         {months.length > 1 && <tr className="month-row">
           <th className="stick s1" />
           {cols.map((c) => <th key={c.m} data-m={c.m} colSpan={c.sundays.length * 2 + TALENT.prayer.max + TALENT.verse.max + 1} className="c month">{c.m}월</th>)}
@@ -170,7 +192,7 @@ export function TalentPage() {
       <AppBar title="달란트" back right={<ClassPicker />} />
       <div className="mbody">
         <strong className="t-base b">{year}년</strong>
-        <p className="t-xs muted">출석 1코인(자동) · 패밀리타임 1코인(일주일 1번) · 축복기도문 1코인(한 달 3번) · 말씀 암송 1코인(한 달 2번). 칸을 누르면 바로 저장됩니다. 출석 탭의 +1 버튼으로도 체크할 수 있습니다. 옆으로 밀면 1월부터 볼 수 있습니다.</p>
+        <p className="t-xs muted">출석 1코인(자동) · 패밀리타임 1코인(일주일 1번) · 축복기도문 1코인(한 달 3번) · 말씀 암송 1코인(한 달 2번). 칸을 누르면 바로 저장됩니다. 출석 탭의 +1 버튼으로도 체크할 수 있습니다. 표를 옆으로 밀거나 맨 윗줄(날짜)을 끌면 1월부터 볼 수 있습니다.</p>
         <div className="card tablewrap tc-wrap year-wrap" ref={(el) => {
           // 처음 열 때 이번 달 첫 칸이 이름 칸 바로 옆에 오게
           if (!el || el.dataset.scrolled) return;
