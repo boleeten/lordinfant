@@ -7,7 +7,6 @@ import { addNoteComment, classLabel, classShort, saveSession, setStudentMark, se
 import { isStaffOnly, REASONS, type ClassRoom, type Data, type Mark, type Note as VisitNote, type Student, type User } from "../lib/types";
 import { Allergy, Avatar, Badge, Button, Icon, MarkDot, Modal, Note, PhotoAvatar, Progress, Seg, Toggle } from "../ui";
 import { Page, useAdminDate } from "./AdminApp";
-import { ImportMarksButton } from "./ImportMarks";
 import { authorLabel, CONFIRM_REPLY, lastIsConfirm, lastPastorReply, noteStatus, threadText } from "../lib/notes";
 import { NoteThread } from "../ui/NoteThread";
 import { classOf, GroupBar, groupStudents, newFriendStudents, incompleteClasses, Kpi, SelectBox, StudentDetailModal } from "./Manage";
@@ -175,7 +174,7 @@ export function StudentAttendance() {
             {tab === "student" && <label className="row g6 sb"><input type="checkbox" checked={longOnly} onChange={(e) => setLongOnly(e.target.checked)} />장결자 ({longAbsent.length})</label>}
           </div>
           <div className="row g8 wrap">
-            {!staffOnly && <ImportMarksButton />}
+            {/* '지난 출결 엑셀 올리기' 버튼은 숨김. 다시 쓰려면 ./ImportMarks 의 <ImportMarksButton /> 을 여기에 넣는다 (관리자만) */}
             {!staffOnly && <Button variant="outline" onClick={exportCsv}><Icon name="download" size={16} />연간 학생별 출결 Excel 다운로드</Button>}
           </div>
         </div>
