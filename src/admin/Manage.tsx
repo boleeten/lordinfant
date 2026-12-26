@@ -649,6 +649,32 @@ export function Students() {
 }
 
 // ───────── A03 그룹·반 관리 ─────────
+/** 반 박스의 '명단 보기': 그 반 학생만 (카드의 '현재 N명'과 같은 기준: 등록 + 새친구). 누르면 학생 상세 */
+function RosterModal({ cls, onClose }: { cls: ClassRoom; onClose: () => void }) {
+  const d = useData();
+  const [detail, setDetail] = useState<Student | null>(null);
+  const list = d.students.filter((s) => s.classId === cls.id && attendsClass(s.status)).sort((a, b) => a.name.localeCompare(b.name, "ko"));
+  if (detail) return <StudentDetailModal student={detail} onClose={() => setDetail(null)} />;
+  return (
+    <Modal title={`${classLabel(cls)} 명단 (${list.length}명)`} onClose={onClose} footer={<Button onClick={onClose}>닫기</Button>}>
+      {list.length === 0 ? <p className="muted">이 반에 학생이 없습니다.</p> : (
+        <ul className="roster">
+          {list.map((s) => (
+            <li key={s.id}>
+              <button type="button" onClick={() => setDetail(s)} aria-label={`${s.name} 상세 보기`}>
+                <PhotoAvatar name={s.name} photo={s.photo} size={36} />
+                <strong className="sb">{s.name}</strong>
+                <span className="t-xs muted num">{[s.gender, fmtBirth(s.birthDate)].filter(Boolean).join(" · ")}</span>
+                <Icon name="right" size={16} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
+  );
+}
+
 function AssignModal({ cls, onClose }: { cls: ClassRoom; onClose: () => void }) {
   const d = useData();
   // 그 부에 소속된 교사만 고를 수 있다 (1부·2부를 함께 맡는 교사는 없다)
@@ -698,6 +724,7 @@ export function Classes() {
   const [assign, setAssign] = useState<ClassRoom | null>(null);
   const [adding, setAdding] = useState(false);
   const [grade, setGrade] = useState("4");
+  const [roster, setRoster] = useState<ClassRoom | null>(null);
   const group = Number(g) as 1 | 2;
   const list = d.classes.filter((c) => c.group === group);
   const total = groupStudents(d, group).length;
@@ -753,6 +780,7 @@ export function Classes() {
                     <RowMenu vertical label={`${classShort(c)} 더보기`} items={[{ icon: "trash", label: "반 삭제", danger: true, disabled: c.grade === 0, onSelect: () => removeClass(c) }]} />
                   </div>
                   <div className="row g8 class-actions">
+                    <Button variant="outline" size="s" onClick={() => setRoster(c)}>명단 보기</Button>
                     <Button variant="outline" size="s" onClick={() => setAssign(c)}>교사 배정</Button>
                     <Link to={`/admin/students?class=${c.id}`} className="btn outline s">학생 이동</Link>
                   </div>
@@ -764,6 +792,7 @@ export function Classes() {
       ))}
       </div>
       {assign && <AssignModal cls={assign} onClose={() => setAssign(null)} />}
+      {roster && <RosterModal cls={roster} onClose={() => setRoster(null)} />}
       {adding && (
         <Modal title={`${g}부 반 추가`} onClose={() => setAdding(false)} footer={<><Button variant="outline" onClick={() => setAdding(false)}>취소</Button><Button onClick={() => { addClass(group, Number(grade)); toast("반을 추가했습니다."); setAdding(false); }}>추가</Button></>}>
           <div className="field"><label>나이</label><SelectBox label="나이" value={grade} onChange={setGrade}>{GRADES.map((x) => <option key={x} value={x}>{gradeName(x)}</option>)}</SelectBox></div>
