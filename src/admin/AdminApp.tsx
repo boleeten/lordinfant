@@ -39,9 +39,9 @@ const MENU = [
   ["accounts", "shield", "관리자 계정 관리"],
 ] as const;
 
-/** 행정팀원에게 보이는 메뉴 */
+/** 조회 권한 일반 관리자(staff)에게 보이는 메뉴 */
 const STAFF_MENU = ["check", "students", "attendance", "talents"];
-const adminRole = (u: User) => (u.roles.includes("super") ? "최고 관리자" : isStaffOnly(u) ? "행정팀원" : "일반 관리자");
+const adminRole = (u: User) => (u.roles.includes("super") ? "최고 관리자" : isStaffOnly(u) ? "일반 관리자 (조회)" : "일반 관리자");
 
 let openSidebar: (() => void) | null = null;
 

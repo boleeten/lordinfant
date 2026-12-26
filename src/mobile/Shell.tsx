@@ -101,7 +101,7 @@ export function entryOptions(u: User): EntryOption[] {
   }
   if (u.roles.includes("head")) out.push({ path: "/h", title: "교사 출결관리", desc: `${u.group ?? ""}부 교사 출석체크와 출석 이력`, icon: "calendar" });
   if (isAdmin(u)) out.push({ path: "/admin", title: "관리자 화면", desc: "학생·교사·출결 전체 관리", icon: "shield" });
-  if (isStaffOnly(u)) out.push({ path: "/admin", title: "행정팀 출석체크", desc: "모든 반 출석체크와 간식 인원 확인", icon: "check" });
+  if (isStaffOnly(u)) out.push({ path: "/admin", title: "관리자 화면", desc: "모든 반 출석체크와 간식 인원 확인", icon: "check" });
   return out;
 }
 

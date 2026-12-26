@@ -11,7 +11,7 @@ import { afterLoginPath, entryOptions, Phone, setTeacherGroup } from "./Shell";
 const DEMO_ACCOUNTS = [
   ["teacher_kim01", "교사", `1부 ${classLong(GRADES[0], 1)} 담임`, "/t"],
   ["head_park01", "부장교사", "교사 출결관리·관리자 화면 중 선택", undefined],
-  ["staff_yoon01", "행정팀원", "모든 반 출석체크·간식 인원", "/admin"],
+  ["staff_yoon01", "일반 관리자", "권한 범위: 학생 데이터 조회", "/admin"],
   ["pastor_han", "관리자", "목사님 · 계정 총괄", "/admin"],
 ] as const;
 

@@ -54,7 +54,7 @@ export function buildSeed(): Data {
   mkUser("admin_lee01", "이행정", ["super"], null, { title: "행정팀장 A" });
   mkUser("admin_cho02", "조행정", ["super"], null, { title: "행정팀장 B" });
 
-  mkUser("staff_yoon01", "윤행정", ["staff"], null, { title: "행정팀원" });
+  mkUser("staff_yoon01", "윤행정", ["staff"], null, { title: "일반 관리자" });
 
   const g1Homeroom = ["김은혜", "이정훈", "박소영", "최민수", "정다은", "한지우", "윤서준", "임수빈", "오세훈", "강유진", "서민재", "조하늘"];
   const g2Homeroom = ["천소희", "장미래", "류성훈", "민지아", "권도현", "송예진", "노경민", "안소율", "배수현", "신재원", "양지훈", "홍다정"];

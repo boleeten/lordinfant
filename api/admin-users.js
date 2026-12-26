@@ -62,9 +62,8 @@ async function run(req, res) {
     const loginId = String(body.loginId || "").trim().toLowerCase();
     const name = String(body.name || "").trim();
     const group = body.group === 1 || body.group === 2 ? body.group : null;
-    // 새 계정에는 교사·부장교사 권한만 준다. 행정팀원(staff)은 최고 관리자만 만들 수 있다. 관리자 권한은 만든 뒤 '관리자 계정 관리'에서 따로 부여한다.
-    const roles = (Array.isArray(body.roles) ? body.roles : []).filter((r) => r === "teacher" || r === "head" || (r === "staff" && actor.roles.includes("super")));
-    if (body.roles?.includes?.("staff") && !roles.includes("staff")) return fail(res, 403, "행정팀원은 최고 관리자만 등록할 수 있습니다.");
+    // 새 계정에는 교사·부장교사 권한만 준다. 관리자 권한은 만든 뒤 '관리자 계정 관리'에서 따로 부여한다.
+    const roles = (Array.isArray(body.roles) ? body.roles : []).filter((r) => r === "teacher" || r === "head");
     if (!LOGIN_ID.test(loginId)) return fail(res, 400, "아이디는 영문 소문자·숫자·밑줄 4~20자로 정해 주세요.");
     if (!name) return fail(res, 400, "이름을 입력해 주세요.");
     if (!roles.length) roles.push("teacher");

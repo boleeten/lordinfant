@@ -320,40 +320,9 @@ function DeletePermissionPanel() {
   );
 }
 
-/** 행정팀원 등록: 새 계정을 만들거나, 이미 있는 교사에게 권한을 더한다 */
-function StaffForm({ onClose, onTemp }: { onClose: () => void; onTemp: (id: string, pw: string) => void }) {
-  const d = useData();
-  const [pick, setPick] = useState("");
-  const [name, setName] = useState("");
-  const [loginId, setLoginId] = useState("");
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-  const teachers = d.users.filter((u) => u.active && !u.roles.some((r) => r === "staff" || r === "admin" || r === "super"));
-  const save = async () => {
-    const u = teachers.find((x) => x.id === pick);
-    if (!u && (!name.trim() || !/^[a-z0-9_]{4,20}$/.test(loginId))) return setErr("이름과 아이디(영문 소문자·숫자·밑줄 4~20자)를 확인해 주세요.");
-    setBusy(true);
-    const r = await upsertUser(u ? { ...u, roles: [...u.roles, "staff"] } : { name: name.trim(), loginId, group: null, roles: ["staff"] });
-    setBusy(false);
-    if (typeof r === "string") return setErr(r);
-    toast(`${u?.name ?? name.trim()}을(를) 행정팀원으로 등록했습니다.`);
-    onClose();
-    if (r) onTemp(loginId, r.tempPassword);
-  };
-  return (
-    <Modal title="행정팀원 등록" onClose={onClose} footer={<><Button variant="outline" onClick={onClose}>취소</Button><Button disabled={busy} onClick={save}>{busy ? "저장 중…" : "등록"}</Button></>}>
-      <div className="field"><label>대상</label>
-        <SelectBox label="대상" value={pick} onChange={setPick}><option value="">새 계정 만들기</option>{teachers.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.loginId})</option>)}</SelectBox>
-      </div>
-      {!pick && <>
-        <div className="field"><label>이름</label><div className="input m"><input value={name} onChange={(e) => setName(e.target.value)} aria-label="이름" /></div></div>
-        <div className="field"><label>아이디</label><div className="input m"><input value={loginId} onChange={(e) => setLoginId(e.target.value.toLowerCase())} placeholder="staff_hong01" aria-label="아이디" /></div></div>
-        <Note>등록하면 임시 비밀번호가 발급되고, 첫 로그인 때 비밀번호를 변경해야 합니다. 교사 명단과 교사 출석부에는 들어가지 않습니다.</Note>
-      </>}
-      {err && <p className="c-error t-xs sb" role="alert">{err}</p>}
-    </Modal>
-  );
-}
+/** 일반 관리자의 권한 범위. '학생 데이터 조회'는 staff 권한으로 저장해 DB에서도 수정이 막힌다 */
+const SCOPES = { admin: "학생·교사 데이터, 출결 운영", staff: "학생 데이터 조회" } as const;
+type Scope = keyof typeof SCOPES;
 
 export function Accounts() {
   const d = useData();
@@ -361,10 +330,9 @@ export function Accounts() {
   const [temp, setTemp] = useState<{ id: string; pw: string } | null>(null);
   const [adding, setAdding] = useState(false);
   const [pick, setPick] = useState("");
-  const [addStaff, setAddStaff] = useState(false);
+  const [scope, setScope] = useState<Scope>("admin");
   const supers = d.users.filter(visibleTo(me)).filter((u) => u.roles.includes("super")).sort((a, b) => Number(b.roles.includes("owner")) - Number(a.roles.includes("owner")));
-  const admins = d.users.filter((u) => u.roles.includes("admin") && !u.roles.includes("super"));
-  const staff = d.users.filter(isStaffOnly);
+  const admins = d.users.filter((u) => (u.roles.includes("admin") && !u.roles.includes("super")) || isStaffOnly(u));
   const candidates = d.users.filter((u) => !u.roles.includes("admin") && !u.roles.includes("super") && u.active);
   const isSuper = me.roles.includes("super");
   const history = d.audits.filter((a) => ["비밀번호 초기화", "권한 변경", "계정 등록", "계정 활성화", "계정 비활성화", "계정 삭제", "삭제 권한 변경"].includes(a.type));
@@ -383,7 +351,7 @@ export function Accounts() {
     if (typeof r === "string") toast(r, "error");
   };
   return (
-    <Page title="관리자 계정 관리" sub="최고 관리자·일반 관리자·행정팀원 계정과 권한을 관리합니다">
+    <Page title="관리자 계정 관리" sub="최고 관리자·일반 관리자 계정과 권한을 관리합니다">
       <Note warm icon="shield">최고 관리자 계정의 생성·정보 수정·권한 변경·비활성화는 목사님(계정 총괄)만 할 수 있습니다. 다른 최고 관리자는 비밀번호 초기화만 가능하며, 목사님 계정은 초기화할 수 없습니다.</Note>
       <section className="panel">
         <div className="row between"><h2>최고 관리자</h2><Badge tone="info">{supers.length}명</Badge></div>
@@ -413,20 +381,21 @@ export function Accounts() {
       </section>
       {me.roles.includes("owner") && <DeletePermissionPanel />}
       <section className="panel">
-        <div className="row between"><h2>일반 관리자</h2><Button size="s" disabled={!isSuper} onClick={() => { setPick(""); setAdding(true); }}><Icon name="plus" size={14} />일반 관리자 등록</Button></div>
+        <div className="row between"><h2>일반 관리자</h2><Button size="s" disabled={!isSuper} onClick={() => { setPick(""); setScope("admin"); setAdding(true); }}><Icon name="plus" size={14} />일반 관리자 등록</Button></div>
         <div className="tablewrap">
           <table className="tbl">
-            <thead><tr><th>이름</th><th>아이디</th><th>상태</th><th>관리</th></tr></thead>
+            <thead><tr><th>이름</th><th>아이디</th><th>권한 범위</th><th>상태</th><th>관리</th></tr></thead>
             <tbody>
               {admins.map((u) => (
                 <tr key={u.id}>
                   <td><span className="row g8"><Avatar name={u.name} size={28} /><strong className="sb">{u.name}</strong></span></td>
-                  <td className="muted">{u.loginId}</td>
+                  <td className="muted">{u.loginId}</td><td>{SCOPES[isStaffOnly(u) ? "staff" : "admin"]}</td>
                   <td><Badge tone={u.active ? "success" : "neutral"}>{u.active ? "활성" : "비활성"}</Badge></td>
                   <td><span className="row g6">
                     <Button variant="danger" size="s" disabled={!canResetPassword(me, u)} onClick={() => doReset(u)}>비밀번호 초기화</Button>
                     <Button variant="outline" size="s" disabled={!canManageAccount(me, u)} onClick={() => { const e = setUserActive(u.id, !u.active); if (e) toast(e, "error"); }}>{u.active ? "비활성화" : "활성화"}</Button>
-                    <Button variant="outline" size="s" disabled={!canManageAccount(me, u)} onClick={() => window.confirm(`${u.name}의 일반 관리자 권한을 해제할까요?`) && setRoles(u, u.roles.filter((r) => r !== "admin"))}>권한 해제</Button>
+                    {/* 일반 관리자 권한만 있는 계정은 해제하면 들어갈 화면이 없으므로 비활성화만 쓴다 */}
+                    {u.roles.some((r) => r !== "admin" && r !== "staff") && <Button variant="outline" size="s" disabled={!canManageAccount(me, u)} onClick={() => window.confirm(`${u.name}의 일반 관리자 권한을 해제할까요?`) && setRoles(u, u.roles.filter((r) => r !== "admin" && r !== "staff"))}>권한 해제</Button>}
                   </span></td>
                 </tr>
               ))}
@@ -434,31 +403,6 @@ export function Accounts() {
           </table>
           {!admins.length && <p className="empty">등록된 일반 관리자가 없습니다.</p>}
         </div>
-      </section>
-      <section className="panel">
-        <div className="row between"><h2>행정팀원</h2><Button size="s" disabled={!isSuper} onClick={() => setAddStaff(true)}><Icon name="plus" size={14} />행정팀원 등록</Button></div>
-        <div className="tablewrap">
-          <table className="tbl">
-            <thead><tr><th>이름</th><th>아이디</th><th>상태</th><th>관리</th></tr></thead>
-            <tbody>
-              {staff.map((u) => (
-                <tr key={u.id}>
-                  <td><span className="row g8"><Avatar name={u.name} size={28} /><strong className="sb">{u.name}</strong>{u.roles.length > 1 && <Badge tone="info">교사 겸임</Badge>}</span></td>
-                  <td className="muted">{u.loginId}</td>
-                  <td><Badge tone={u.active ? "success" : "neutral"}>{u.active ? "활성" : "비활성"}</Badge></td>
-                  <td><span className="row g6">
-                    <Button variant="danger" size="s" disabled={!canResetPassword(me, u)} onClick={() => doReset(u)}>비밀번호 초기화</Button>
-                    <Button variant="outline" size="s" disabled={!canManageAccount(me, u)} onClick={() => { const e = setUserActive(u.id, !u.active); if (e) toast(e, "error"); }}>{u.active ? "비활성화" : "활성화"}</Button>
-                    {/* 행정팀원 권한만 있는 계정은 해제하면 들어갈 화면이 없으므로 비활성화만 쓴다 */}
-                    {u.roles.length > 1 && <Button variant="outline" size="s" onClick={() => window.confirm(`${u.name}의 행정팀원 권한을 해제할까요?`) && setRoles(u, u.roles.filter((r) => r !== "staff"))}>권한 해제</Button>}
-                  </span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!staff.length && <p className="empty">등록된 행정팀원이 없습니다.</p>}
-        </div>
-        <Note>행정팀원은 모든 반의 학생 출석체크와 학생 정보·출결현황 보기만 할 수 있습니다. 학생·교사 정보 수정, Excel 다운로드, 심방노트는 쓸 수 없습니다.</Note>
       </section>
       <section className="panel">
         <h2>관리자 계정 변경 이력</h2>
@@ -476,14 +420,16 @@ export function Accounts() {
         <Pager page={hCur} total={history.length} size={HISTORY_SIZE} onChange={setHPage} />
       </section>
       {adding && (
-        <Modal title="일반 관리자 등록" onClose={() => setAdding(false)} footer={<><Button variant="outline" onClick={() => setAdding(false)}>취소</Button><Button disabled={!pick} onClick={() => { const u = d.users.find((x) => x.id === pick)!; setRoles(u, [...u.roles.filter((r) => r !== "staff"), "admin"]); toast(`${u.name}을(를) 일반 관리자로 등록했습니다.`); setAdding(false); }}>등록</Button></>}>
+        <Modal title="일반 관리자 등록" onClose={() => setAdding(false)} footer={<><Button variant="outline" onClick={() => setAdding(false)}>취소</Button><Button disabled={!pick} onClick={() => { const u = d.users.find((x) => x.id === pick)!; setRoles(u, [...u.roles.filter((r) => r !== "staff"), scope]); toast(`${u.name}을(를) 일반 관리자로 등록했습니다.`); setAdding(false); }}>등록</Button></>}>
           <div className="field"><label>대상 계정</label>
             <SelectBox label="대상 계정" value={pick} onChange={setPick}><option value="">계정 선택</option>{candidates.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.loginId})</option>)}</SelectBox>
           </div>
-          <Note>일반 관리자는 학생·교사 데이터와 출결을 모두 수정할 수 있지만, 관리자 계정을 추가하거나 변경할 수 없습니다. 출석체크만 맡길 사람은 '행정팀원'으로 등록해 주세요. 새 계정이 필요하면 먼저 교사·계정 관리에서 교사로 등록해 주세요.</Note>
+          <div className="field"><label>권한 범위</label>
+            <SelectBox label="권한 범위" value={scope} onChange={(v) => setScope(v as Scope)}>{Object.entries(SCOPES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</SelectBox>
+          </div>
+          <Note>{scope === "admin" ? "학생·교사 데이터와 출결을 모두 수정할 수 있지만, 관리자 계정을 추가하거나 변경할 수 없습니다." : "모든 반의 학생 정보와 출결현황을 보고, 출석과 달란트를 체크할 수 있습니다. 학생·교사 정보 수정, Excel 다운로드, 심방노트는 쓸 수 없습니다."} 새 계정이 필요하면 먼저 교사·계정 관리에서 교사로 등록해 주세요.</Note>
         </Modal>
       )}
-      {addStaff && <StaffForm onClose={() => setAddStaff(false)} onTemp={(id, pw) => setTemp({ id, pw })} />}
       {temp && <TempPasswordModal loginId={temp.id} password={temp.pw} onClose={() => setTemp(null)} />}
     </Page>
   );

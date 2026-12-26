@@ -29,7 +29,7 @@ export function Talents() {
   const [sort, setSort] = useState<SortKey>("name");
   const [bulk, setBulk] = useState(false);
   const me = useMe();
-  const canReset = !!me && (me.roles.includes("admin") || me.roles.includes("super")); // 리셋은 관리자만 (행정팀원은 체크·수정만)
+  const canReset = !!me && (me.roles.includes("admin") || me.roles.includes("super")); // 리셋은 관리자만 (조회 권한은 체크·수정만)
   const [view, setView] = useState<"month" | "year">("month");
   const map = useMemo(() => talentYear(d, year), [d, year]);
 

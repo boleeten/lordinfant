@@ -526,7 +526,7 @@ export function MyInfo({ base }: { base: "/t" | "/h" }) {
           <Link to="/admin" className="row g12" style={{ background: "var(--primary)", color: "#fff", borderRadius: 16, padding: 16 }}>
             <span className="icon-btn" style={{ background: "var(--secondary)", color: "#fff", borderRadius: 12 }}><Icon name="shield" /></span>
             <span className="col g2 grow">
-              <strong className="sb">{isAdmin(u) ? "관리자 모드로 전환" : "행정팀 출석체크로 전환"}</strong>
+              <strong className="sb">관리자 모드로 전환</strong>
               <span className="t-xs" style={{ opacity: 0.8 }}>{isAdmin(u) ? "전체 학생·교사 출결과 계정을 관리합니다" : "모든 반 출석체크와 간식 인원을 확인합니다"}</span>
             </span>
             <Icon name="right" />

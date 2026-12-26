@@ -453,7 +453,7 @@ export function Students() {
   const fileRef = useRef<HTMLInputElement>(null);
   const dates = useMemo(() => yearSundays(d), [d]);
   const me = useMe();
-  // 행정팀원은 보기만 한다 (DB 권한에서도 막음)
+  // 조회 권한 일반 관리자는 보기만 한다 (DB 권한에서도 막음)
   const canEdit = !!me && !isStaffOnly(me);
   const canDeleteStudent = !!me && (me.roles.includes("admin") || me.roles.includes("super"));
   const removeStudent = async (s: Student) => {
@@ -1079,7 +1079,7 @@ export function Teachers() {
                   <td>{u.roles.includes("head") && !d.assignments.some((a) => a.userId === u.id) ? "-" : teacherDuty(d, u, false).replace(/^부장교사 · /, "")}</td>
                   <td><span className="row g6">
                     <Badge tone="info">{u.roles.includes("head") ? "부장교사" : "교사"}</Badge>
-                    {u.roles.includes("super") ? <Badge tone="warning">최고 관리자</Badge> : u.roles.includes("admin") ? <Badge tone="warning">일반 관리자</Badge> : u.roles.includes("staff") ? <Badge tone="warning">행정팀원</Badge> : null}
+                    {u.roles.includes("super") ? <Badge tone="warning">최고 관리자</Badge> : u.roles.includes("admin") || u.roles.includes("staff") ? <Badge tone="warning">일반 관리자</Badge> : null}
                   </span></td>
                   <td><Badge tone={u.active ? "success" : "neutral"}>{u.active ? "활성" : "비활성"}</Badge>{u.mustChangePassword && <span className="t-xs muted"> 임시 비밀번호</span>}</td>
                   <td><span className="row g6">

@@ -1,6 +1,6 @@
-/** staff = 행정팀원: 모든 반의 출석체크와 학생 정보 보기만 한다 */
+/** staff = 일반 관리자(권한 범위: 학생 데이터 조회): 모든 반의 출석체크와 학생 정보 보기만 한다 */
 export type Role = "teacher" | "head" | "staff" | "admin" | "super" | "owner";
-/** 관리자 권한 없이 행정팀원 권한만 있는 사람 (관리자 화면에서 일부 메뉴만, 수정 버튼 없이 본다) */
+/** 관리자 권한 없이 조회(staff) 권한만 있는 사람 (관리자 화면에서 일부 메뉴만, 수정 버튼 없이 본다) */
 export const isStaffOnly = (u: { roles: Role[] }) => u.roles.includes("staff") && !u.roles.includes("admin") && !u.roles.includes("super");
 export type Mark = "P" | "A"; // 출석 / 결석 (값이 없으면 미확인)
 export type Gender = "남" | "여";
