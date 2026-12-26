@@ -304,9 +304,27 @@ const statusTone = (s: StudentStatus) => (s === "등록" ? "success" : s === "�
 
 function StudentForm({ student, onClose }: { student: Student | null; onClose: () => void }) {
   const d = useData();
-  const [f, setF] = useState<Omit<Student, "id">>(student ?? { name: "", classId: d.classes[0]?.id ?? "", gender: null, status: "등록", motherPhone: "", fatherPhone: "", allergy: "", visitor: false });
+  const isNf = (id: string) => d.classes.find((c) => c.id === id)?.grade === 0;
+  const firstClass = d.classes.find((c) => c.grade !== 0)?.id ?? "";
+  const [f, setF] = useState<Omit<Student, "id">>(student ?? { name: "", classId: firstClass, gender: null, status: "등록", motherPhone: "", fatherPhone: "", allergy: "", visitor: false });
   const [err, setErr] = useState("");
   const set = (k: keyof typeof f, v: string | boolean | null) => setF({ ...f, [k]: v });
+  const [lastClass, setLastClass] = useState(firstClass); // 새친구반으로 바뀌기 전에 고른 반
+  const pickClass = (id: string) => {
+    if (!isNf(id)) setLastClass(id);
+    set("classId", id);
+  };
+  /** 새로 등록할 때: '새친구'를 고르면 새친구반으로, 다른 상태로 되돌리면 전에 고른 반으로 */
+  const pickStatus = (v: string) => {
+    const status = v as StudentStatus;
+    if (student) return set("status", status);
+    if (status !== "새친구") return setF({ ...f, status, classId: isNf(f.classId) ? lastClass : f.classId });
+    const group = d.classes.find((c) => c.id === f.classId)?.group;
+    const nf = d.classes.find((c) => c.grade === 0 && c.group === group) ?? d.classes.find((c) => c.grade === 0);
+    if (!nf) return setErr("새친구반을 찾을 수 없습니다.");
+    setErr("");
+    setF({ ...f, status, classId: nf.id });
+  };
   const save = () => {
     if (!f.name.trim()) return setErr("이름을 입력해 주세요.");
     // 새로 등록하거나 있던 연락처를 모두 지울 때만 막는다 (이름만 일괄 등록한 학생의 반·상태는 고칠 수 있게)
@@ -334,13 +352,13 @@ function StudentForm({ student, onClose }: { student: Student | null; onClose: (
         </div>
         <div className="field"><label>생년월일</label><div className="input m"><input type="date" value={f.birthDate ?? ""} max={new Date().toISOString().slice(0, 10)} onChange={(e) => set("birthDate", e.target.value || null)} aria-label="생년월일" /></div></div>
         <div className="field"><label>{f.status === "장결자" ? "원래 반 (복귀할 반)" : "반"}</label>
-          <SelectBox label="반" value={f.classId} onChange={(v) => set("classId", v)}>
+          <SelectBox label="반" value={f.classId} onChange={pickClass}>
             <option value="">반 미배정</option>
             {d.classes.map((c) => <option key={c.id} value={c.id}>{classLabel(c)} (현재 {classCount(c.id)}명)</option>)}
           </SelectBox>
         </div>
         <div className="field"><label>상태</label>
-          <SelectBox label="상태" value={statusForClass(f.classId, f.status)} onChange={(v) => set("status", v)}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</SelectBox>
+          <SelectBox label="상태" value={statusForClass(f.classId, f.status)} onChange={pickStatus}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</SelectBox>
           {d.classes.find((c) => c.id === f.classId)?.grade === 0 ? <span className="t-xs muted">새친구반 학생은 '새친구' 상태가 됩니다</span> : f.status === "새친구" ? <span className="t-xs muted">새친구반이 아니면 '등록' 상태가 됩니다</span> : null}
         </div>
         {inp("엄마 연락처", "motherPhone", "010-0000-0000")}
