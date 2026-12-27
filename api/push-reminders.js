@@ -14,6 +14,9 @@ const DEPT = getDept(process.env.VITE_DEPT);
 // 번들 방식에 따라 default 내보내기가 없을 수 있어 둘 다 받는다
 const webpush = webpushModule.default ?? webpushModule;
 
+/** 다시 등록해야 하는 기기인지. BadJwtToken 은 서버 서명 문제라 기기 등록을 지우지 않는다. */
+const isDeadDevice = (e) => e.statusCode === 404 || e.statusCode === 410 || (e.statusCode === 403 && !/BadJwtToken/i.test(String(e.body || "")));
+
 const uid = () => Math.random().toString(36).slice(2, 12);
 
 /** 한국 시간 기준으로 오늘이 일요일이면 오늘, 아니면 가장 최근 일요일 */
@@ -35,7 +38,7 @@ async function pushAdmins(sb, payload, except, roles = ["admin", "super"]) {
       await webpush.sendNotification(s.subscription, JSON.stringify(payload));
       sent++;
     } catch (e) {
-      if (e.statusCode === 403 || e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().match({ user_id: s.user_id, endpoint: s.endpoint });
+      if (isDeadDevice(e)) await sb.from("push_subscriptions").delete().match({ user_id: s.user_id, endpoint: s.endpoint });
     }
   }
   return { sent, devices: (subs || []).length };
@@ -47,7 +50,8 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: "푸시 알림에 필요한 환경 변수가 설정되지 않았습니다." });
   }
   const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { db: { schema: "infant" }, auth: { persistSession: false } });
-  webpush.setVapidDetails("mailto:admin@attendance.local", VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  // 발신자(sub)는 실제 주소여야 한다. .local 메일이면 아이폰(Apple)이 BadJwtToken 으로 거절한다.
+  webpush.setVapidDetails("https://lordinfant.vercel.app", VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 
   const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
@@ -79,7 +83,7 @@ export default async function handler(req, res) {
         sent++;
       } catch (e) {
         lastError = e.body || e.message || String(e.statusCode);
-        if (e.statusCode === 403 || e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().match({ user_id: me.user.id, endpoint: s.endpoint });
+        if (isDeadDevice(e)) await sb.from("push_subscriptions").delete().match({ user_id: me.user.id, endpoint: s.endpoint });
       }
     }
     if (!sent) return res.status(502).json({ error: `기기로 보내지 못했습니다. 내 정보에서 '푸시 알림'을 한 번 더 눌러 기기를 다시 등록해 주세요. (${lastError})` });
@@ -112,7 +116,7 @@ export default async function handler(req, res) {
         await webpush.sendNotification(s.subscription, payload);
         sent++;
       } catch (e) {
-        if (e.statusCode === 403 || e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().match({ user_id: note.author_id, endpoint: s.endpoint });
+        if (isDeadDevice(e)) await sb.from("push_subscriptions").delete().match({ user_id: note.author_id, endpoint: s.endpoint });
       }
     }
     return res.status(200).json({ sent, devices: (subs || []).length });
@@ -199,7 +203,7 @@ export default async function handler(req, res) {
       } catch (e) {
         lastError = e.body || e.message || String(e.statusCode);
         console.error("[message push] 전송 실패", e.statusCode, lastError);
-        if (e.statusCode === 403 || e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().match({ user_id: s.user_id, endpoint: s.endpoint });
+        if (isDeadDevice(e)) await sb.from("push_subscriptions").delete().match({ user_id: s.user_id, endpoint: s.endpoint });
       }
     }
     // 알림을 받지 못한 교사: 기기 등록이 없거나 모든 기기 전송이 실패한 사람
@@ -293,7 +297,7 @@ export default async function handler(req, res) {
         result = "성공";
       } catch (e) {
         // 만료된 기기 등록은 지운다
-        if (e.statusCode === 403 || e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().match({ user_id: s.user_id, endpoint: s.endpoint });
+        if (isDeadDevice(e)) await sb.from("push_subscriptions").delete().match({ user_id: s.user_id, endpoint: s.endpoint });
       }
     }
     if (result === "성공") sent++;
