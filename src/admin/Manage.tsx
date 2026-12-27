@@ -7,7 +7,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { currentSunday, todayISO, fmtBirth, parseBirth, fmtDot, fmtMD, fmtRelDay, fmtStamp, fmtTime12 } from "../lib/date";
 import { toast } from "../lib/remote";
 import { activeStudents, monthBirthdays, newFriendsReady, NEW_FRIEND_WEEKS, classSummary, consecutiveAbsences, download, groupTeachers, homeroomName, parseCSV, pctText, personRate, roster, studentsSummary, teacherDuty, teacherSummary, toCSV, yearSundays, type Summary } from "../lib/stats";
-import { deleteStudent, deleteStudents, graduateStudents, statusForClass, longClassId, longGroupOf, longLabel, accountClasses, accountRecords, addClass, assignmentViolations, otherClass, canDeleteAccounts, deleteAccount, deleteClass, canManageAccount, getData, canResetPassword, classCount, classLabel, classShort, moveStudents, resetPassword, sendStudentReminders, setAssignment, setUserActive, upsertStudent, upsertUser, useData, useMe } from "../lib/store";
+import { deleteStudent, deleteStudents, graduateStudents, statusForClass, longClassId, longGroupOf, longLabel, accountClasses, accountRecords, addClass, assignmentViolations, otherClass, canDeleteAccounts, deleteAccount, deleteClass, canManageAccount, getData, canResetPassword, classByName, classCount, classDefaultName, CLASS_NAME_MAX, renameClass, classLabel, classShort, moveStudents, resetPassword, sendStudentReminders, setAssignment, setUserActive, upsertStudent, upsertUser, useData, useMe } from "../lib/store";
 import { attendsClass, isStaffOnly, type ClassRoom, type Data, type Gender, type Role, type Student, type StudentStatus, type User } from "../lib/types";
 import { Allergy, Avatar, Badge, Button, Icon, MarkDot, Modal, Note, PhotoAvatar, Progress, Seg } from "../ui";
 import { Page, useAdminDate } from "./AdminApp";
@@ -520,7 +520,7 @@ export function Students() {
     const picked = d.students.filter((s) => sel.has(s.id)).map((s) => ({ s, c: classOf(d, s) })).sort((a, b) => (a.c && b.c ? d.classes.indexOf(a.c) - d.classes.indexOf(b.c) : 0) || a.s.name.localeCompare(b.s.name, "ko"));
     const uname = (id?: string | null) => d.users.find((u) => u.id === id)?.name ?? "";
     const lines = picked.flatMap(({ s, c }) => {
-      const info = [s.name, s.gender ?? "", fmtBirth(s.birthDate), c ? `${c.group}부` : "", c ? c.grade || "새친구반" : "", c && c.grade ? c.no : "", homeroomName(d, s.classId), s.motherPhone, s.fatherPhone, s.allergy, s.status, pctText(personRate(d.studentMarks, s.id, dates).rate)];
+      const info = [s.name, s.gender ?? "", fmtBirth(s.birthDate), c ? `${c.group}부` : "", c ? c.grade || "새친구반" : "", c && c.grade ? c.name || c.no : "", homeroomName(d, s.classId), s.motherPhone, s.fatherPhone, s.allergy, s.status, pctText(personRate(d.studentMarks, s.id, dates).rate)];
       const notes = (canSeeReply ? d.notes : []).filter((n) => n.studentId === s.id).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
       return notes.length ? notes.map((n) => [...info, notes.length, n.date, n.reason ?? "", n.content, uname(n.authorId), canSeeReply ? threadText(d, n) : "", (() => { const r = canSeeReply ? lastPastorReply(d, n) : undefined; return r ? uname(r.authorId) : ""; })(), (() => { const r = canSeeReply ? lastPastorReply(d, n) : undefined; return r ? fmtAt(r.createdAt) : ""; })()]) : [[...info, 0, "", "", "", "", "", "", ""]];
     });
@@ -539,7 +539,7 @@ export function Students() {
   const toggleAll = () => setSel(allSelected ? new Set() : new Set(rows.map(({ s }) => s.id)));
 
   const exportCsv = () =>
-    download(`학생명부_${date}.csv`, toCSV([["이름", "성별", "생년월일", "그룹", "나이", "반", "담임교사", "엄마 연락처", "아빠 연락처", "알레르기", "상태", "출석률"], ...rows.map(({ s, c, teacher }) => [s.name, s.gender ?? "", fmtBirth(s.birthDate), c ? `${c.group}부` : "", c ? (c.grade ? gradeShortName(c.grade) : "새친구반") : "", c && c.grade ? c.no : "", teacher, s.motherPhone, s.fatherPhone, s.allergy, s.status, pctText(personRate(d.studentMarks, s.id, dates).rate)])]));
+    download(`학생명부_${date}.csv`, toCSV([["이름", "성별", "생년월일", "그룹", "나이", "반", "담임교사", "엄마 연락처", "아빠 연락처", "알레르기", "상태", "출석률"], ...rows.map(({ s, c, teacher }) => [s.name, s.gender ?? "", fmtBirth(s.birthDate), c ? `${c.group}부` : "", c ? (c.grade ? gradeShortName(c.grade) : "새친구반") : "", c && c.grade ? c.name || c.no : "", teacher, s.motherPhone, s.fatherPhone, s.allergy, s.status, pctText(personRate(d.studentMarks, s.id, dates).rate)])]));
 
   const importCsv = async (file: File) => {
     const all = parseCSV(await file.text());
@@ -563,7 +563,7 @@ export function Students() {
       const num = (v?: string) => clean(v).replace(/[^0-9]/g, "");
       // 나이나 반 칸에 '새친구'라고 적으면 그 부의 새친구반
       const nf = /새친구/.test(`${gr ?? ""}${no ?? ""}`);
-      const c = nf ? d.classes.find((x) => x.grade === 0 && String(x.group) === num(g)) : d.classes.find((x) => String(x.group) === num(g) && x.grade === parseGrade(gr) && String(x.no) === num(no));
+      const c = nf ? d.classes.find((x) => x.grade === 0 && String(x.group) === num(g)) : classByName(d.classes, Number(num(g)), no) ?? d.classes.find((x) => String(x.group) === num(g) && x.grade === parseGrade(gr) && String(x.no) === num(no));
       if (!c) unassigned.push(name);
       upsertStudent({ name, gender, birthDate: parseBirth(birth), classId: c ? c.id : "", status: "등록", motherPhone: formatPhone(clean(mother)), fatherPhone: formatPhone(clean(father)), allergy: clean(allergy).slice(0, 200), visitor: false });
       if (!clean(mother) && !clean(father)) noPhone++;
@@ -619,7 +619,7 @@ export function Students() {
                   <td><span className="row g8"><PhotoAvatar name={s.name} photo={s.photo} size={40} /><span className="col g4"><strong className="sb">{s.name}</strong><Allergy text={s.allergy} /></span>{s.visitor && <Badge>단순 방문</Badge>}{readyIds.has(s.id) && <Badge tone="warning">반 배정 대상</Badge>}</span></td>
                   <td>{s.gender ?? "-"}</td>
                   <td className="num">{fmtBirth(s.birthDate) || "-"}</td>
-                  <td>{c ? `${c.group}부` : "-"}</td><td>{c ? (c.grade ? gradeName(c.grade) : "새친구") : "-"}</td><td>{s.status === "장결자" ? <span className="col"><span className="sb c-warning">장결자반</span>{c && <span className="t-xs muted">원래 {c.no}반</span>}</span> : c ? (c.grade ? `${c.no}반` : "새친구반") : <span className="sb c-warning">미배정</span>}</td>
+                  <td>{c ? `${c.group}부` : "-"}</td><td>{c ? (c.grade ? gradeName(c.grade) : "새친구") : "-"}</td><td>{s.status === "장결자" ? <span className="col"><span className="sb c-warning">장결자반</span>{c && <span className="t-xs muted">원래 {c.name || `${c.no}반`}</span>}</span> : c ? (c.grade ? c.name || `${c.no}반` : "새친구반") : <span className="sb c-warning">미배정</span>}</td>
                   <td>{s.status === "장결자" ? "-" : teacher}</td>
                   <td className="num">{s.motherPhone || "-"}</td><td className="num">{s.fatherPhone || "-"}</td>
                   <td><Badge tone={statusTone(s.status)}>{s.status}</Badge></td>
@@ -675,6 +675,29 @@ function RosterModal({ cls, onClose }: { cls: ClassRoom; onClose: () => void }) 
   );
 }
 
+/** 반 이름 바꾸기. 비워 두고 저장하면 기본 이름(나이 + 번호)으로 돌아간다 */
+function RenameClassModal({ cls, onClose }: { cls: ClassRoom; onClose: () => void }) {
+  const [name, setName] = useState(classShort(cls));
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    const e = await renameClass(cls.id, name);
+    setBusy(false);
+    if (e) return setErr(e);
+    toast("반 이름을 저장했습니다.");
+    onClose();
+  };
+  return (
+    <Modal title="반 이름 변경" onClose={onClose} footer={<><Button variant="outline" onClick={onClose}>취소</Button><Button disabled={busy} onClick={() => void save()}>{busy ? "저장 중…" : "저장"}</Button></>}>
+      <div className="field"><label>반 이름</label><div className="input m"><input value={name} maxLength={CLASS_NAME_MAX} placeholder={classDefaultName(cls)} aria-label="반 이름" autoFocus onChange={(e) => { setName(e.target.value); setErr(""); }} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) void save(); }} /></div></div>
+      <Note>비워 두고 저장하면 기본 이름 '{classDefaultName(cls)}'으로 돌아갑니다. 이름만 바뀌고 학생, 담당 교사, 출석 기록은 그대로입니다.</Note>
+      {err && <p className="c-error t-xs sb" role="alert">{err}</p>}
+    </Modal>
+  );
+}
+
 function AssignModal({ cls, onClose }: { cls: ClassRoom; onClose: () => void }) {
   const d = useData();
   // 그 부에 소속된 교사만 고를 수 있다 (1부·2부를 함께 맡는 교사는 없다)
@@ -725,6 +748,7 @@ export function Classes() {
   const [adding, setAdding] = useState(false);
   const [grade, setGrade] = useState("4");
   const [roster, setRoster] = useState<ClassRoom | null>(null);
+  const [renaming, setRenaming] = useState<ClassRoom | null>(null);
   const group = Number(g) as 1 | 2;
   const list = d.classes.filter((c) => c.group === group);
   const total = groupStudents(d, group).length;
@@ -777,7 +801,7 @@ export function Classes() {
                         {names(c.id, "보조") !== "미배정" && <p className="cc-sub">보조교사 {names(c.id, "보조")}</p>}
                       </div>
                     </div>
-                    <RowMenu vertical label={`${classShort(c)} 더보기`} items={[{ icon: "trash", label: "반 삭제", danger: true, disabled: c.grade === 0, onSelect: () => removeClass(c) }]} />
+                    <RowMenu vertical label={`${classShort(c)} 더보기`} items={[{ icon: "edit", label: "이름 변경", disabled: c.grade === 0, onSelect: () => setRenaming(c) }, { icon: "trash", label: "반 삭제", danger: true, disabled: c.grade === 0, onSelect: () => removeClass(c) }]} />
                   </div>
                   <div className="row g8 class-actions">
                     <Button variant="outline" size="s" onClick={() => setRoster(c)}>명단 보기</Button>
@@ -792,6 +816,7 @@ export function Classes() {
       ))}
       </div>
       {assign && <AssignModal cls={assign} onClose={() => setAssign(null)} />}
+      {renaming && <RenameClassModal cls={renaming} onClose={() => setRenaming(null)} />}
       {roster && <RosterModal cls={roster} onClose={() => setRoster(null)} />}
       {adding && (
         <Modal title={`${g}부 반 추가`} onClose={() => setAdding(false)} footer={<><Button variant="outline" onClick={() => setAdding(false)}>취소</Button><Button onClick={() => { addClass(group, Number(grade)); toast("반을 추가했습니다."); setAdding(false); }}>추가</Button></>}>
@@ -889,7 +914,7 @@ function parseTeacherRows(d: Data, lines: string[][]): TeacherRow[] {
         const gm = (cls ?? "").match(/([12])\s*부/);
         const cg = gm ? Number(gm[1]) : group;
         const rest = parseClassText(gm ? (cls ?? "").replace(gm[0], "") : cls);
-        const c = /새친구/.test(cls ?? "") ? d.classes.find((x) => x.group === cg && x.grade === 0) : rest ? d.classes.find((x) => x.group === cg && x.grade === rest.grade && x.no === rest.no) : undefined;
+        const c = /새친구/.test(cls ?? "") ? d.classes.find((x) => x.group === cg && x.grade === 0) : classByName(d.classes, cg, gm ? (cls ?? "").replace(gm[0], "") : cls) ?? (rest ? d.classes.find((x) => x.group === cg && x.grade === rest.grade && x.no === rest.no) : undefined);
         if (cg !== group) error = "소속된 부의 반만 맡을 수 있습니다";
         else if (!c) error = `${cg}부에 '${cls}' 반이 없습니다`;
         else if (kind === "담임" && homeroomTaken.has(c.id)) error = `${classShort(c)}에 이미 담임(${homeroomTaken.get(c.id)})이 있습니다. '보조'로 적어 주세요`;

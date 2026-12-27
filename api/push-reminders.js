@@ -133,8 +133,8 @@ export default async function handler(req, res) {
       sb.from("students").select("name, class_id").eq("id", note.student_id).single(),
       sb.from("profiles").select("name").eq("id", me.user.id).single(),
     ]);
-    const { data: cls } = student?.class_id ? await sb.from("classes").select("group, grade, no").eq("id", student.class_id).single() : { data: null };
-    const where = cls ? (cls.grade ? `${cls.group}부 ${classShortLabel(DEPT, cls.grade, cls.no)} ` : `${cls.group}부 새친구반 `) : "";
+    const { data: cls } = student?.class_id ? await sb.from("classes").select("*").eq("id", student.class_id).single() : { data: null };
+    const where = cls ? (cls.grade ? `${cls.group}부 ${cls.name || classShortLabel(DEPT, cls.grade, cls.no)} ` : `${cls.group}부 새친구반 `) : "";
     const text = String(note.content || "").replace(/\s+/g, " ").trim();
     const r = await pushAdmins(sb, {
       title: "새 심방노트가 등록되었습니다",
@@ -248,7 +248,7 @@ export default async function handler(req, res) {
     for (const c of classes || []) {
       if (body.classId && c.id !== body.classId) continue;
       if (done.has(`class:${c.id}`)) continue;
-      const label = `${c.group}부 ${classLongLabel(DEPT, c.grade, c.no)}`;
+      const label = `${c.group}부 ${c.name || classLongLabel(DEPT, c.grade, c.no)}`;
       for (const a of (assigns || []).filter((x) => x.class_id === c.id)) {
         items.push({ userId: a.user_id, kind: "student", target: label, title: "주일 출석체크 안내", body: `${label}의 출석체크가 완료되지 않았습니다. 출석 등록을 부탁드립니다.`, url: `/t/check?date=${date}` });
       }
@@ -267,7 +267,7 @@ export default async function handler(req, res) {
   // 자동 실행(주일 오후) 때 관리자에게 미완료 현황 요약
   if (isCron) {
     const left = (classes || []).filter((c) => !done.has(`class:${c.id}`)).sort((a, b) => a.group - b.group || a.grade - b.grade || a.no - b.no);
-    const short = (c) => (c.grade ? `${c.group}부 ${classShortLabel(DEPT, c.grade, c.no)}` : `${c.group}부 새친구반`);
+    const short = (c) => (c.grade ? `${c.group}부 ${c.name || classShortLabel(DEPT, c.grade, c.no)}` : `${c.group}부 새친구반`);
     const teacherLeft = settings.teacherNotifyOn ? DEPT.groups.filter((g) => !done.has(`group:${g}`)) : [];
     const parts = [];
     if (left.length) parts.push(`학생 출석 미완료 ${left.length}개 반: ${left.slice(0, 6).map(short).join(", ")}${left.length > 6 ? ` 외 ${left.length - 6}개` : ""}`);

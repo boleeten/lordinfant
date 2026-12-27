@@ -80,7 +80,7 @@ function buildPreview(d: Data, table: string[][], fileName: string): Preview | s
       const byClass = cands.filter((s) => {
         const c = d.classes.find((x) => x.id === s.classId);
         if (!c) return false;
-        return String(c.group) === g && (nf ? c.grade === 0 : c.grade === gr && String(c.no) === no);
+        return String(c.group) === g && (nf ? c.grade === 0 : c.grade === gr && (String(c.no) === no || (!!c.name && c.name.replace(/\s/g, "") === (r[ci.no] ?? "").replace(/\s/g, ""))));
       });
       if (byClass.length) cands = byClass;
     }

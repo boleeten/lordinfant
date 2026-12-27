@@ -114,6 +114,7 @@ export function teacherDuty(d: Data, u: User, short = true): string {
   const names = as.map((a) => {
     const c = d.classes.find((x) => x.id === a.classId)!;
     if (c.grade === 0) return "새친구반";
+    if (c.name) return c.name;
     return short || as.length > 1 ? classShort(c.grade, c.no) : classLong(c.grade, c.no);
   });
   return `${head ? `${head} · ` : ""}${names.join(" · ")} ${kinds.join("·")}`;

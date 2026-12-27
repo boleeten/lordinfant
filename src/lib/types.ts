@@ -31,6 +31,8 @@ export interface ClassRoom {
   grade: number;
   no: number;
   capacity: number;
+  /** 관리자가 바꾼 반 이름 (예: "사랑반"). 없으면 나이·번호로 만든 기본 이름을 쓴다 */
+  name?: string | null;
 }
 
 export interface Assignment {

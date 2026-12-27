@@ -32,6 +32,7 @@ create table if not exists infant.classes (
   grade int not null check (grade = 0 or grade between 1 and 2), -- 1 = 26년생, 2 = 25년생, 0 = 새친구반
   no int not null,
   capacity int not null default 10,
+  name text check (char_length(name) between 1 and 12), -- 관리자가 바꾼 반 이름. 없으면 "26년생 1반"처럼 나이·번호로 표시
   unique ("group", grade, no)
 );
 

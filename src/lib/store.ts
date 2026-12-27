@@ -637,8 +637,15 @@ function pushNotification(n: Omit<AppNotification, "id" | "createdAt" | "read">,
 /** 새친구반: 부마다 하나, 나이 0으로 둔다. 담임 배정·출석체크는 다른 반과 같고 진급·졸업에서는 빠진다. */
 export const isNewFriend = (c?: ClassRoom | null) => c?.grade === 0;
 export const newFriendClassId = (g: 1 | 2) => `g${g}-new`;
-export const classLabel = (c: ClassRoom) => (isNewFriend(c) ? `${c.group}부 새친구반` : `${c.group}부 ${classLong(c.grade, c.no)}`);
-export const classShort = (c: ClassRoom) => (isNewFriend(c) ? "새친구반" : deptClassShort(c.grade, c.no));
+export const classLabel = (c: ClassRoom) => (isNewFriend(c) ? `${c.group}부 새친구반` : `${c.group}부 ${c.name || classLong(c.grade, c.no)}`);
+export const classShort = (c: ClassRoom) => (isNewFriend(c) ? "새친구반" : c.name || deptClassShort(c.grade, c.no));
+/** 나이·번호로 만든 기본 반 이름: "26년생 1반" */
+export const classDefaultName = (c: ClassRoom) => classLong(c.grade, c.no);
+/** 파일 가져오기용: 반 칸에 적힌 글자가 관리자가 바꾼 반 이름이면 그 반 */
+export const classByName = (classes: ClassRoom[], group: number, text: string | undefined) => {
+  const t = (text ?? "").replace(/\s/g, "");
+  return t ? classes.find((c) => c.group === group && !!c.name && c.name.replace(/\s/g, "") === t) : undefined;
+};
 
 /** 해당 주일 출석이 미완료인 반의 담당 교사에게 앱 알림을 보낸다. classId를 주면 그 반만. */
 export function sendStudentReminders(date: string, classId?: string): number {
@@ -794,6 +801,29 @@ export function addClass(group: 1 | 2, grade: number): string | null {
   data.classes.sort((a, b) => a.group - b.group || a.grade - b.grade || a.no - b.no);
   remote.upsert("classes", row);
   audit("반 추가", classLabel(row), "-", "추가");
+  emit();
+  return null;
+}
+
+export const CLASS_NAME_MAX = 12;
+/** 반 이름 바꾸기. 비우거나 기본 이름과 같으면 기본 이름으로 돌아간다. 저장에 성공한 뒤에 화면을 바꾼다. */
+export async function renameClass(classId: string, text: string): Promise<string | null> {
+  const c = data.classes.find((x) => x.id === classId);
+  if (!c || isNewFriend(c)) return "이름을 바꿀 수 없는 반입니다.";
+  const t = text.trim().replace(/\s+/g, " ");
+  const same = (a: string, b: string) => a.replace(/\s/g, "") === b.replace(/\s/g, "");
+  if (t.length > CLASS_NAME_MAX) return `반 이름은 ${CLASS_NAME_MAX}자까지 쓸 수 있습니다.`;
+  if (/새친구|장결자|미배정/.test(t)) return "'새친구', '장결자', '미배정'은 반 이름에 쓸 수 없습니다.";
+  // 다른 반의 지금 이름뿐 아니라 기본 이름과도 겹치지 않게 한다 (그 반이 기본 이름으로 돌아가도 헷갈리지 않게)
+  if (t && data.classes.some((x) => x.id !== c.id && x.group === c.group && (same(classShort(x), t) || (!isNewFriend(x) && same(classDefaultName(x), t))))) return `'${t}' 이름을 쓰는 반이 이미 있습니다.`;
+  const name = !t || same(t, classDefaultName(c)) ? null : t;
+  if (name === (c.name || null)) return null;
+  const err = await remote.updateIn("classes", [c.id], { name });
+  if (err) return `반 이름을 저장하지 못했습니다. (${err})`;
+  const before = classLabel(c);
+  const cur = data.classes.find((x) => x.id === classId) ?? c;
+  cur.name = name;
+  audit("반 이름 변경", before, before, classLabel(cur));
   emit();
   return null;
 }

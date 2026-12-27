@@ -97,7 +97,7 @@ export function StudentAttendance() {
           const marks = dates.map((dt) => d.studentMarks[`${dt}|${s.id}`]);
           const p = marks.filter((x) => x === "P").length;
           const a = marks.filter((x) => x === "A").length;
-          return [s.name, c ? `${c.group}부` : "", c ? gradeName(c.grade) : "", c && c.grade ? `${c.no}반` : "", homeroomName(d, s.classId), ...marks.map(markText), p, a, marks.length - p - a, pctText(pct(p, a, marks.length))];
+          return [s.name, c ? `${c.group}부` : "", c ? gradeName(c.grade) : "", c && c.grade ? c.name || `${c.no}반` : "", homeroomName(d, s.classId), ...marks.map(markText), p, a, marks.length - p - a, pctText(pct(p, a, marks.length))];
         }),
       ]),
     );
