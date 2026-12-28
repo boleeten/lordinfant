@@ -177,6 +177,8 @@ export interface Talent {
   kind: TalentKind;
   /** 코인 수. 사용(spend)은 음수 */
   amount: number;
+  /** 그 주에 한 횟수(1~7). 2027년부터 축복기도문에만 쓴다. 점수는 한 달 합계로 계산하므로 amount 는 0 */
+  times?: number | null;
   memo?: string | null;
   authorId: string;
   createdAt: string;

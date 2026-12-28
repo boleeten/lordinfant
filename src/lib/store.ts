@@ -5,7 +5,7 @@ import { buildSeed, defaultSettings, TEMP_PASSWORD } from "./seed";
 import { flushWrites, remote, remoteEnabled, toast, type LiveChange } from "./remote";
 import { fmtDot, todayISO } from "./date";
 import { blobToDataUrl } from "./image";
-import { KIND_LABEL, periodCount, periodOf, TALENT, talentOf, talentYear, type EarnKind } from "./talents";
+import { KIND_LABEL, periodCount, periodOf, PRAYER_WEEK_MAX, ruleOf, talentOf, talentYear, type EarnKind } from "./talents";
 import { formatPhone, PARENT_REQUIRED } from "./phone";
 import { attendsClass, type MessageLink, type TeacherMessage, type AppNotification, type AssignKind, type ClassRoom, type CalendarEvent, type Data, type Mark, type Note, type NoteComment, type Role, type Student, type StudentStatus, type Talent, type User } from "./types";
 
@@ -1259,12 +1259,33 @@ const talentTarget = (studentId: string, date: string) => `${data.students.find(
 /** 말씀 암송·축복기도문·패밀리타임 체크 한 번 */
 export function addTalent(studentId: string, kind: EarnKind, date: string): string | null {
   if (!canTalent(studentId)) return "이 학생의 달란트를 체크할 권한이 없습니다.";
-  const rule = TALENT[kind];
+  const rule = ruleOf(kind, date);
   if (periodCount(data, studentId, kind, periodOf(kind, date)) >= rule.max) return `${rule.label}은 ${rule.per === "week" ? "일주일" : "한 달"}에 ${rule.max}번까지입니다.`;
   const row: Talent = { id: uid(), studentId, date, kind, amount: rule.coin, memo: null, authorId: userId ?? "system", createdAt: now() };
   data.talents = [...(data.talents ?? []), row];
   remote.insert("talents", row);
   audit("달란트", talentTarget(studentId, date), "-", `${rule.label} +${rule.coin}`);
+  emit();
+  return null;
+}
+
+/** 축복기도문: 그 주(주일 날짜)에 한 횟수를 정한다. 학생·주일마다 한 줄이고 0이면 지운다 (2027년부터) */
+export function setPrayer(studentId: string, date: string, times: number): string | null {
+  if (!canTalent(studentId)) return "이 학생의 달란트를 체크할 권한이 없습니다.";
+  const n = Math.max(0, Math.min(PRAYER_WEEK_MAX, times));
+  const id = `prayer-${studentId}-${date}`;
+  const cur = (data.talents ?? []).find((r) => r.id === id);
+  if ((cur?.times ?? 0) === n) return null;
+  const rest = (data.talents ?? []).filter((r) => r.id !== id);
+  if (n) {
+    const row: Talent = { id, studentId, date, kind: "prayer", amount: 0, times: n, memo: null, authorId: userId ?? "system", createdAt: cur?.createdAt ?? now() };
+    data.talents = [...rest, row];
+    remote.upsert("talents", row);
+  } else {
+    data.talents = rest;
+    remote.remove("talents", { id });
+  }
+  audit("달란트", talentTarget(studentId, date), `축복기도문 ${cur?.times ?? 0}회`, `축복기도문 ${n}회`);
   emit();
   return null;
 }

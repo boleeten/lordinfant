@@ -4,7 +4,7 @@ import { currentSunday, todayISO } from "../lib/date";
 import { toast } from "../lib/remote";
 import { attendingStudents, download, homeroomName, toCSV } from "../lib/stats";
 import { classLabel, classShort, halfReset, useMe, resetTalentHalf, undoTalentReset, useData } from "../lib/store";
-import { talentOf, talentYear, TALENT } from "../lib/talents";
+import { RULE_TEXT, talentOf, talentYear } from "../lib/talents";
 import type { Student } from "../lib/types";
 import { Button, Icon, Modal, Seg } from "../ui";
 import { TalentGrid } from "../mobile/Talent";
@@ -52,7 +52,7 @@ export function Talents() {
   );
 
   return (
-    <Page title="달란트 현황" sub={`출석 ${TALENT.attend}코인 · 패밀리타임 ${TALENT.family.coin}코인(일주일 ${TALENT.family.max}번) · 말씀 암송 ${TALENT.verse.coin}코인(한 달 ${TALENT.verse.max}번) · 축복기도문 ${TALENT.prayer.coin}코인(한 달 ${TALENT.prayer.max}번)`}>
+    <Page title="달란트 현황" sub={RULE_TEXT(year)}>
       <section className="panel">
         <div className="row between wrap g8">
           <div className="filters">

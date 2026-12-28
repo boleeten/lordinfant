@@ -147,3 +147,25 @@ export function ListPick<T extends string>({ label, value, options, onChange }: 
     </Field>
   );
 }
+
+/** 횟수 고르기 (0~max). 표의 숫자 칸과 축복기도문 버튼 가운데가 함께 쓴다 */
+export function CountPick({ label, value, max, disabled, className, onChange, children }: { label: string; value: number; max: number; disabled?: boolean; className?: string; onChange: (n: number) => void; children?: ReactNode }) {
+  const btn = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const close = () => { setOpen(false); btn.current?.focus({ preventScroll: true }); };
+  return (
+    <>
+      <button ref={btn} type="button" className={`${className ?? ""} ${value ? "on" : ""}`} disabled={disabled} aria-haspopup="dialog" aria-expanded={open} aria-label={`${label}: ${value}회`} onClick={() => setOpen(true)}>{children ?? (value || "")}</button>
+      {open && (
+        <Layer anchor={btn.current!} label={label} onClose={close}>
+          <div className="pk-count" onKeyDown={arrows(4)}>
+            <h4>이 주에 몇 번 했나요?</h4>
+            <div className="pk-times">
+              {Array.from({ length: max + 1 }, (_, n) => <button key={n} type="button" data-cell data-on={n === value || undefined} aria-pressed={n === value} className={n === value ? "on" : ""} onClick={() => { onChange(n); close(); }}>{n}회</button>)}
+            </div>
+          </div>
+        </Layer>
+      )}
+    </>
+  );
+}

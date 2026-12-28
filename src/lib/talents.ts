@@ -1,7 +1,8 @@
 // 달란트 (영아부 전용) 계산. 기획: docs/달란트-기획안.md
 // - 출석 1코인: 출석 기록(studentMarks 의 "P")으로 계산한다. 따로 저장하지 않는다.
-// - 말씀 암송 1코인(한 달 2번까지), 축복기도문 1코인(한 달 3번까지): talents 표에 한 번 = 한 줄
-// - 패밀리타임 1코인(일주일에 1번까지): talents 표에 그 주 주일 날짜로 한 줄
+// - 2026년까지: 말씀 암송 1코인(한 달 2번), 축복기도문 1코인(한 달 3번), 패밀리타임 1코인(일주일 1번). 한 번 = talents 표 한 줄
+// - 2027년 1월 3일 주일부터: 암송 2점(한 달 1번), 패밀리타임 1점(일주일 1번),
+//   축복기도문은 주마다 횟수(하루 1번, 0~7)를 적고 한 달 합계로 1~10회 1점 · 11~20회 2점 · 21회 이상 3점
 // - 사용(차감): talents 표에 음수로 저장. 시상 합계(상·하반기·전체)는 모은 코인만 센다.
 // - 잔액은 해마다 0에서 시작한다: 그해 모은 코인 − 그해 쓴 코인
 import type { Data, Talent, TalentKind } from "./types";
@@ -12,6 +13,19 @@ export const TALENT = {
   prayer: { coin: 1, max: 3, per: "month", label: "축복기도문" },
   family: { coin: 1, max: 1, per: "week", label: "패밀리타임" },
 } as const;
+
+/** 2027년부터의 규칙 (첫 주일 1월 3일). 날짜·달(yyyy-mm)·연도 모두 받는다 */
+export const isNewRule = (date: string | number) => +String(date).slice(0, 4) >= 2027;
+const VERSE_2027 = { coin: 2, max: 1, per: "month", label: "말씀 암송" } as const;
+export const ruleOf = (kind: "verse" | "prayer" | "family", date: string) => (kind === "verse" && isNewRule(date) ? VERSE_2027 : TALENT[kind]);
+/** 하루 한 번이라 일주일에 7회까지 */
+export const PRAYER_WEEK_MAX = 7;
+/** 한 달 횟수 → 점수 */
+export const prayerPoints = (times: number) => Math.min(3, Math.ceil(times / 10));
+export const RULE_TEXT = (year: number) =>
+  isNewRule(year)
+    ? "출석 1점(자동) · 패밀리타임 1점(일주일 1번) · 축복기도문 한 달 1~10회 1점, 11~20회 2점, 21회 이상 3점 · 말씀 암송 2점(한 달 1번)"
+    : "출석 1코인(자동) · 패밀리타임 1코인(일주일 1번) · 축복기도문 1코인(한 달 3번) · 말씀 암송 1코인(한 달 2번)";
 
 export type EarnKind = "verse" | "prayer" | "family";
 export const KIND_LABEL: Record<TalentKind, string> = { verse: "말씀 암송", prayer: "축복기도문", family: "패밀리타임", spend: "사용", bonus: "추가 코인" };
@@ -58,13 +72,14 @@ export function talentYear(d: Data, year: number): Map<string, TalentYear> {
     if (r.kind === "spend") t.spent += -r.amount;
     else {
       if (r.kind === "verse") t.verse[m] += 1;
-      else if (r.kind === "prayer") t.prayer[m] += 1;
+      else if (r.kind === "prayer") t.prayer[m] += r.times ?? 1;
       else if (r.kind === "family") t.family[m] += 1;
       else t.bonus[m] += r.amount;
       t.months[m] += r.amount;
     }
   }
   for (const t of out.values()) {
+    if (isNewRule(year)) t.prayer.forEach((n, m) => { t.months[m] += prayerPoints(n); });
     t.first = t.months.slice(0, 6).reduce((a, b) => a + b, 0);
     t.second = t.months.slice(6).reduce((a, b) => a + b, 0);
     t.total = t.first + t.second;
@@ -80,7 +95,13 @@ export const periodOf = (kind: EarnKind, date: string) => (TALENT[kind].per === 
 
 /** 그 기간(periodOf)에 이미 체크한 횟수 */
 export const periodCount = (d: Data, sid: string, kind: EarnKind, period: string) =>
-  (d.talents ?? []).filter((r) => r.studentId === sid && r.kind === kind && r.date.startsWith(period)).length;
+  (d.talents ?? []).filter((r) => r.studentId === sid && r.kind === kind && r.date.startsWith(period)).reduce((a, r) => a + (r.times ?? 1), 0);
+
+/** 그 주 축복기도문으로 그 달 점수가 몇 점 올랐는지 (학생 상세의 주별 표시용) */
+export const prayerGain = (d: Data, sid: string, date: string) => {
+  const upTo = (last: string) => (d.talents ?? []).filter((r) => r.studentId === sid && r.kind === "prayer" && r.times && r.date.startsWith(date.slice(0, 7)) && r.date < last).reduce((a, r) => a + r.times!, 0);
+  return prayerPoints(upTo(date + "~")) - prayerPoints(upTo(date));
+};
 
 /** 학생의 기록 (최신순) */
 export const talentHistory = (d: Data, sid: string, year: number): Talent[] =>
