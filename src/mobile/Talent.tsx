@@ -28,10 +28,10 @@ export function TalentHead({ sundays, first, fresh }: { sundays: string[]; first
         <Fragment key={dt}>
           <th className={`tc-h ${first || i > 0 ? "tc-sep" : ""}`}>출석<span className="t-xs muted">{fmtMD(dt)}</span></th>
           <th className="tc-h">패밀리<span className="t-xs muted">{fmtMD(dt)}</span></th>
-          {fresh && <th className="tc-h">축복<span className="t-xs muted">{fmtMD(dt)}</span></th>}
+          {fresh && <th className="tc-h tc-pray">축복<span className="t-xs muted">{fmtMD(dt)}</span></th>}
         </Fragment>
       ))}
-      {fresh ? <><th className="tc-h tc-sep">축복<span className="t-xs muted">월 합계</span></th><th className="tc-h tc-sep">암송<span className="t-xs muted">2점</span></th></> : (
+      {fresh ? <><th className="tc-h tc-sep tc-pray">축복<span className="t-xs muted">월 합계</span></th><th className="tc-h tc-sep">암송<span className="t-xs muted">2점</span></th></> : (
         <>
           {Array.from({ length: TALENT.prayer.max }, (_, i) => <th key={`p${i}`} className={`tc-h ${i === 0 ? "tc-sep" : ""}`}>축복{i + 1}</th>)}
           {Array.from({ length: TALENT.verse.max }, (_, i) => <th key={`v${i}`} className={`tc-h ${i === 0 ? "tc-sep" : ""}`}>암송{i + 1}</th>)}
@@ -79,14 +79,14 @@ export function TalentCells({ student, month, sundays, first }: { student: Stude
             </td>
             {box("family", 0, false, dt)}
             {fresh && (
-              <td className="tc">
+              <td className="tc tc-pray">
                 <CountPick className="tc-count" label={`${student.name} 축복기도문 ${fmtMD(dt)} 주 횟수`} value={periodCount(d, student.id, "prayer", dt)} max={PRAYER_WEEK_MAX} disabled={!can} onChange={(n) => say(setPrayer(student.id, dt, n))} />
               </td>
             )}
           </Fragment>
         );
       })}
-      {fresh ? <><td className="tc tc-sep num">{monthTimes ? <span className="tc-sum"><strong className="sb">{prayerPoints(monthTimes)}점</strong><small className="muted">{monthTimes}회</small></span> : <span className="muted">-</span>}</td>{box("verse", 0)}</> : (
+      {fresh ? <><td className="tc tc-sep tc-pray num">{monthTimes ? <span className="tc-sum"><strong className="sb">{prayerPoints(monthTimes)}점</strong><small className="muted">{monthTimes}회</small></span> : <span className="muted">-</span>}</td>{box("verse", 0)}</> : (
         <>
           {Array.from({ length: TALENT.prayer.max }, (_, i) => box("prayer", i))}
           {Array.from({ length: TALENT.verse.max }, (_, i) => box("verse", i))}

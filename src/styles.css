@@ -779,6 +779,10 @@ button.tc-box:disabled { opacity: .35; }
 .tq-step > .tq-mid { flex: 1; min-width: 0; width: auto; flex-direction: column; gap: 5px; font-size: 14px; font-weight: 600; line-height: 1.1; color: inherit; }
 .tc-count { width: 30px; height: 28px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--border-strong, #b8b2a7); background: #fff; font-size: 14px; font-weight: 700; color: var(--text); vertical-align: middle; }
 .tc-count.on { background: var(--primary-soft); color: var(--primary-text); box-shadow: inset 0 0 0 1.5px var(--primary); }
+/* 관리자 달란트 현황: 출석 빈 칸은 연하게, 축복 열은 연한 배경 */
+.year-wrap:not(.tc-wrap) .tc-box.auto:not(.on) { box-shadow: inset 0 0 0 1.5px #e6e2d9; }
+.year-wrap:not(.tc-wrap) td.tc-pray { background: #fdf6e7; }
+.year-wrap:not(.tc-wrap) th.tc-pray { background: #f7e8c6; }
 .tc-sum { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; line-height: 1.1; white-space: nowrap; }
 .tc-sum small { font-size: 11px; }
 .pk-count { width: 264px; max-width: 100%; }
