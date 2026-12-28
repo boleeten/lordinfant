@@ -129,8 +129,8 @@ function QuickNew({ student, date }: { student: Student; date: string }) {
       <div className={`tq-step ${week ? "on" : ""}`} role="group" aria-label={`${student.name} 축복기도문`}>
         <button type="button" aria-label="축복기도문 1회 빼기" disabled={!can || week <= 0} onClick={() => set(week - 1)}><Icon name="minus" size={18} stroke={2.4} /></button>
         <CountPick className="tq-mid" label={`${student.name} 축복기도문 · ${fmtMD(date)} 주`} value={week} max={PRAYER_WEEK_MAX} disabled={!can} onChange={set}>
-          <span>축복기도문 {total}회</span>
-          <small>{prayerPoints(total)}점 · {fmtMD(date)} 주 {week}회</small>
+          <span>축복기도문 {date === currentSunday() ? "이번 주" : `${fmtMD(date)} 주`} {week}회</span>
+          <small>{+month.slice(5)}월 누적 {total}회 · {prayerPoints(total)}점</small>
         </CountPick>
         <button type="button" aria-label="축복기도문 1회 더하기" disabled={!can} onClick={() => (week < PRAYER_WEEK_MAX ? set(week + 1) : toast(`하루 한 번이라 일주일에 ${PRAYER_WEEK_MAX}회까지입니다.`))}><Icon name="plus" size={18} stroke={2.4} /></button>
       </div>
