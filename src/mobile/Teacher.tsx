@@ -11,7 +11,7 @@ import { PhotoCropper, photoKB } from "../ui/PhotoCropper";
 import { NoteSheet } from "./Attendance";
 import { RecentTalents } from "./Talent";
 import { PasswordForm } from "./Auth";
-import { WeekEvents } from "./Calendar";
+import { MonthEvents } from "./Calendar";
 import { InboxMenuRow, MessagePopup } from "./Messages";
 import { visibleNotifications } from "../lib/messages";
 import { formatPhone } from "../lib/phone";
@@ -71,7 +71,7 @@ export function TeacherHome() {
     return (
       <Phone tabs={TEACHER_TABS}>
         <AppBar title={`${u.name} 선생님`} right={<Bell base="/t" />} />
-        <div className="mbody"><p className="empty">배정된 담당 반이 없습니다. 관리자에게 문의해 주세요.</p><WeekEvents base="/t" /></div>
+        <div className="mbody"><p className="empty">배정된 담당 반이 없습니다. 관리자에게 문의해 주세요.</p><MonthEvents base="/t" /></div>
         <MessagePopup base="/t" />
       </Phone>
     );
@@ -153,7 +153,7 @@ export function TeacherHome() {
             </Link>
           ))}
         </div>
-        <WeekEvents base="/t" />
+        <MonthEvents base="/t" />
       </div>
       <MessagePopup base="/t" />
     </Phone>
@@ -196,7 +196,7 @@ export function HeadHome() {
             </div>
           ))}
         </div>
-        <WeekEvents base="/h" />
+        <MonthEvents base="/h" />
       </div>
       <MessagePopup base="/h" />
     </Phone>

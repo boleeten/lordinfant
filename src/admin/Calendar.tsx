@@ -361,9 +361,11 @@ function X({ label, onClick }: { label: string; onClick: () => void }) {
   return <button type="button" className="ev-x" aria-label={label} onClick={onClick}><Icon name="x" size={14} /></button>;
 }
 
-/** 누른 칸 옆에 뜨는 작은 창. 화면 밖으로 나가지 않게 자리를 맞춘다 */
+/** 누른 칸 옆에 뜨는 작은 창. 화면 밖으로 나가지 않게 자리를 맞추고, 빈 곳이나 위쪽 손잡이를 끌면 옮겨진다 */
 function Popover({ at, onClose, label, children }: { at?: Rect; onClose: () => void; label: string; children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
+  /** 끌어서 옮긴 자리. 옮긴 뒤에는 칸 옆으로 되돌리지 않는다 */
+  const spot = useRef<{ x: number; y: number } | null>(null);
   useEscape(onClose);
   useLayoutEffect(() => {
     const el = box.current!;
@@ -371,8 +373,9 @@ function Popover({ at, onClose, label, children }: { at?: Rect; onClose: () => v
       const { offsetWidth: w, offsetHeight: h } = el;
       const a = at ?? { left: innerWidth / 2, right: innerWidth / 2, top: innerHeight / 3, bottom: innerHeight / 3 };
       const left = a.right + 8 + w <= innerWidth - 12 ? a.right + 8 : a.left - 8 - w >= 12 ? a.left - 8 - w : Math.max(12, innerWidth - w - 12);
-      el.style.left = `${left}px`;
-      el.style.top = `${Math.max(12, Math.min(a.top, innerHeight - h - 12))}px`;
+      const p = spot.current ?? { x: left, y: a.top };
+      el.style.left = `${Math.max(12, Math.min(p.x, innerWidth - w - 12))}px`;
+      el.style.top = `${Math.max(12, Math.min(p.y, innerHeight - h - 12))}px`;
     };
     place();
     const ro = new ResizeObserver(place);
@@ -380,9 +383,30 @@ function Popover({ at, onClose, label, children }: { at?: Rect; onClose: () => v
     window.addEventListener("resize", place);
     return () => { ro.disconnect(); window.removeEventListener("resize", place); };
   }, [at]);
+  const grab = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest("input, select, textarea, button, a")) return;
+    const el = e.currentTarget;
+    const from = el.getBoundingClientRect();
+    const dx = e.clientX - from.left, dy = e.clientY - from.top;
+    e.preventDefault(); // 쓰던 칸의 커서를 그대로 둔다
+    el.setPointerCapture(e.pointerId);
+    el.classList.add("moving");
+    const move = (m: PointerEvent) => {
+      spot.current = { x: Math.max(12, Math.min(m.clientX - dx, innerWidth - from.width - 12)), y: Math.max(12, Math.min(m.clientY - dy, innerHeight - from.height - 12)) };
+      el.style.left = `${spot.current.x}px`;
+      el.style.top = `${spot.current.y}px`;
+    };
+    const stop = () => {
+      el.classList.remove("moving");
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("lostpointercapture", stop);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("lostpointercapture", stop);
+  };
   return (
     <div className="ev-pop-back" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={box} className="ev-pop" role="dialog" aria-modal="true" aria-label={label}>{children}</div>
+      <div ref={box} className="ev-pop" role="dialog" aria-modal="true" aria-label={label} onPointerDown={grab}><i className="ev-grip" title="끌어서 옮기기" />{children}</div>
     </div>
   );
 }
