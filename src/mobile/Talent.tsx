@@ -20,7 +20,7 @@ export function talentDateFor(month: string): string {
   return list[list.length - 1] ?? `${month}-01`;
 }
 
-/** 표 머리글: 주일마다 출석·패밀리타임(·축복 횟수) 한 묶음 | 2026년까지 축복1~3·암송1~2, 2027년부터 축복 점수·암송 */
+/** 표 머리글: 주일마다 출석·패밀리타임(·축복 횟수) 한 묶음 | 2025년까지 축복1~3·암송1~2, 2026년부터 축복 점수·암송 */
 export function TalentHead({ sundays, first, fresh }: { sundays: string[]; first?: boolean; fresh?: boolean }) {
   return (
     <>
@@ -101,7 +101,7 @@ export function TalentQuick(p: { student: Student; date: string }) {
   return isNewRule(p.date) ? <QuickNew {...p} /> : <QuickOld {...p} />;
 }
 
-/** 2027년부터: 횟수와 점수는 한 달 기준. 패밀리타임·암송은 다시 누르면 취소, 축복기도문은 고른 주의 횟수를 − + 로 바꾼다 */
+/** 2026년부터: 횟수와 점수는 한 달 기준. 패밀리타임·암송은 다시 누르면 취소, 축복기도문은 고른 주의 횟수를 − + 로 바꾼다 */
 function QuickNew({ student, date }: { student: Student; date: string }) {
   const d = useData();
   const can = canTalent(student.id);

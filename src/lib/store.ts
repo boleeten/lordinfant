@@ -9,7 +9,7 @@ import { KIND_LABEL, periodCount, periodOf, PRAYER_WEEK_MAX, ruleOf, talentOf, t
 import { formatPhone, PARENT_REQUIRED } from "./phone";
 import { attendsClass, type MessageLink, type TeacherMessage, type AppNotification, type AssignKind, type ClassRoom, type CalendarEvent, type Data, type Mark, type Note, type NoteComment, type Role, type Student, type StudentStatus, type Talent, type User } from "./types";
 
-const DATA_KEY = "infant-demo-v4";
+const DATA_KEY = "infant-demo-v5";
 const SESSION_KEY = "infant-session";
 
 let data: Data = load();
@@ -1269,7 +1269,7 @@ export function addTalent(studentId: string, kind: EarnKind, date: string): stri
   return null;
 }
 
-/** 축복기도문: 그 주(주일 날짜)에 한 횟수를 정한다. 학생·주일마다 한 줄이고 0이면 지운다 (2027년부터) */
+/** 축복기도문: 그 주(주일 날짜)에 한 횟수를 정한다. 학생·주일마다 한 줄이고 0이면 지운다 (2026년부터) */
 export function setPrayer(studentId: string, date: string, times: number): string | null {
   if (!canTalent(studentId)) return "이 학생의 달란트를 체크할 권한이 없습니다.";
   const n = Math.max(0, Math.min(PRAYER_WEEK_MAX, times));

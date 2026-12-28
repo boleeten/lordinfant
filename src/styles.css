@@ -767,7 +767,7 @@ button.tc-box:disabled { opacity: .35; }
 .tq-row { display: flex; gap: 6px; }
 .tq-row .tq { flex: 1; height: 44px; gap: 3px; }
 .tq-row .tq small { font-size: 11px; }
-/* 2027년부터의 달란트 버튼 */
+/* 2026년부터의 달란트 버튼 */
 .tq2 { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tq2 .tq { height: 52px; font-size: 14px; gap: 5px; }
 .tq2 .tq span { display: inline-flex; align-items: center; gap: 4px; }

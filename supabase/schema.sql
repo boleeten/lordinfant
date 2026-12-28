@@ -465,7 +465,7 @@ create table if not exists infant.talents (
   date date not null,
   kind text not null check (kind in ('verse', 'prayer', 'family', 'spend', 'bonus')),
   amount int not null,
-  times int check (times between 1 and 7), -- 2027년부터 축복기도문: 그 주에 한 횟수
+  times int check (times between 1 and 7), -- 2026년부터 축복기도문: 그 주에 한 횟수
   memo text check (memo is null or char_length(memo) <= 40),
   author_id uuid not null references infant.profiles (id),
   created_at timestamptz not null default now(),
@@ -480,10 +480,10 @@ language plpgsql security definer set search_path = infant as $$
 declare n int; earned int; spent int; y int := extract(year from new.date);
 begin
   perform pg_advisory_xact_lock(hashtext('talent:' || new.student_id));
-  if y >= 2027 and ((new.kind = 'prayer' and new.times is null) or (new.kind = 'verse' and new.amount <> 2)) then
+  if y >= 2026 and ((new.kind = 'prayer' and new.times is null) or (new.kind = 'verse' and new.amount <> 2)) then
     raise exception '달란트 규칙이 바뀌었습니다. 앱을 완전히 닫았다가 다시 열어 주세요.';
-  elsif y < 2027 and (new.times is not null or (new.kind = 'verse' and new.amount <> 1)) then
-    raise exception '새 달란트 규칙은 2027년부터 쓸 수 있습니다.';
+  elsif y < 2026 and (new.times is not null or (new.kind = 'verse' and new.amount <> 1)) then
+    raise exception '새 달란트 규칙은 2026년부터 쓸 수 있습니다.';
   end if;
   if new.kind = 'prayer' and new.times is not null then
     -- 학생·주일마다 한 줄
@@ -494,7 +494,7 @@ begin
   elsif new.kind in ('verse', 'prayer') then
     select count(*) into n from talents
       where student_id = new.student_id and kind = new.kind and id <> new.id and date_trunc('month', date) = date_trunc('month', new.date);
-    if n >= (case when new.kind = 'prayer' then 3 when y >= 2027 then 1 else 2 end) then
+    if n >= (case when new.kind = 'prayer' then 3 when y >= 2026 then 1 else 2 end) then
       raise exception '이번 달 % 한도를 넘었습니다.', case new.kind when 'verse' then '말씀 암송' else '축복기도문' end;
     end if;
   elsif new.kind = 'family' then

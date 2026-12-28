@@ -1,7 +1,7 @@
 // 달란트 (영아부 전용) 계산. 기획: docs/달란트-기획안.md
 // - 출석 1코인: 출석 기록(studentMarks 의 "P")으로 계산한다. 따로 저장하지 않는다.
-// - 2026년까지: 말씀 암송 1코인(한 달 2번), 축복기도문 1코인(한 달 3번), 패밀리타임 1코인(일주일 1번). 한 번 = talents 표 한 줄
-// - 2027년 1월 3일 주일부터: 암송 2점(한 달 1번), 패밀리타임 1점(일주일 1번),
+// - 2025년까지(예전 규칙): 말씀 암송 1코인(한 달 2번), 축복기도문 1코인(한 달 3번), 패밀리타임 1코인(일주일 1번). 한 번 = talents 표 한 줄
+// - 2026년 1월부터: 암송 2점(한 달 1번), 패밀리타임 1점(일주일 1번),
 //   축복기도문은 주마다 횟수(하루 1번, 0~7)를 적고 한 달 합계로 1~10회 1점 · 11~20회 2점 · 21회 이상 3점
 // - 사용(차감): talents 표에 음수로 저장. 시상 합계(상·하반기·전체)는 모은 코인만 센다.
 // - 잔액은 해마다 0에서 시작한다: 그해 모은 코인 − 그해 쓴 코인
@@ -14,10 +14,10 @@ export const TALENT = {
   family: { coin: 1, max: 1, per: "week", label: "패밀리타임" },
 } as const;
 
-/** 2027년부터의 규칙 (첫 주일 1월 3일). 날짜·달(yyyy-mm)·연도 모두 받는다 */
-export const isNewRule = (date: string | number) => +String(date).slice(0, 4) >= 2027;
-const VERSE_2027 = { coin: 2, max: 1, per: "month", label: "말씀 암송" } as const;
-export const ruleOf = (kind: "verse" | "prayer" | "family", date: string) => (kind === "verse" && isNewRule(date) ? VERSE_2027 : TALENT[kind]);
+/** 2026년 1월부터의 규칙. 날짜·달(yyyy-mm)·연도 모두 받는다 */
+export const isNewRule = (date: string | number) => +String(date).slice(0, 4) >= 2026;
+const VERSE_NEW = { coin: 2, max: 1, per: "month", label: "말씀 암송" } as const;
+export const ruleOf = (kind: "verse" | "prayer" | "family", date: string) => (kind === "verse" && isNewRule(date) ? VERSE_NEW : TALENT[kind]);
 /** 하루 한 번이라 일주일에 7회까지 */
 export const PRAYER_WEEK_MAX = 7;
 /** 한 달 횟수 → 점수 */
@@ -75,7 +75,7 @@ export function talentYear(d: Data, year: number): Map<string, TalentYear> {
       else if (r.kind === "prayer") t.prayer[m] += r.times ?? 1;
       else if (r.kind === "family") t.family[m] += 1;
       else t.bonus[m] += r.amount;
-      t.months[m] += r.amount;
+      if (r.kind !== "prayer" || !isNewRule(year)) t.months[m] += r.amount; // 새 규칙의 축복기도문은 아래에서 한 달 합계로 계산
     }
   }
   for (const t of out.values()) {
