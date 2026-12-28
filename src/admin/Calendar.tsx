@@ -294,8 +294,8 @@ function Editor({ edit, wide, onClose, onSaved, onCopy, onDeleted }: { edit: Edi
       <div className="ev-line">
         <Icon name="calendarPlain" size={18} />
         <input type="date" value={v.startDate} aria-label="시작일" required onChange={(e) => { const s = e.target.value; if (s) set({ startDate: s, endDate: open.range ? (v.endDate < s ? s : v.endDate) : s }); }} />
-        {open.range ? <>~<input type="date" value={v.endDate} min={v.startDate} aria-label="종료일" required onChange={(e) => e.target.value && set({ endDate: e.target.value })} /><X label="여러 날 취소" onClick={() => { set({ endDate: v.startDate }); setOpen({ ...open, range: false }); }} /></>
-          : <button type="button" className="ev-add" onClick={() => { set({ endDate: addDays(v.startDate, 1) }); setOpen({ ...open, range: true }); }}>+ 여러 날</button>}
+        {open.range ? <>~<input type="date" value={v.endDate} min={v.startDate} aria-label="종료일" required onChange={(e) => e.target.value && set({ endDate: e.target.value })} /><X label="기간 취소" onClick={() => { set({ endDate: v.startDate }); setOpen({ ...open, range: false }); }} /></>
+          : <button type="button" className="ev-add" onClick={() => { set({ endDate: addDays(v.startDate, 1) }); setOpen({ ...open, range: true }); }}>기간</button>}
       </div>
       {current?.seriesId ? (
         <div className="ev-line"><Icon name="repeat" size={18} /><span className="t-xs sb">{seriesText(current)}{later.length > 1 ? ` · 이후 ${later.length - 1}개 더 있음` : " · 마지막 일정"}</span></div>
