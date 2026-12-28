@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { addDays, addMonths, DEFAULT_TAG, dayTitle, diffDays, EVENT_MEMO_MAX, EVENT_TAGS, EVENT_TITLE_MAX, eventsBetween, eventsOn, firstPick, fmtHM, hourLater, layoutWeek, monthOf, monthTitle, monthWeeks, periodText, repeatDates, repeatDefault, repeatLabel, repeatMax, seriesFrom, seriesText, tagOf, timeText, TIMES, type Repeat } from "../lib/calendar";
+import { addDays, addMonths, DEFAULT_TAG, dayTitle, diffDays, EVENT_MEMO_MAX, EVENT_TAGS, EVENT_TITLE_MAX, eventsBetween, eventsOn, firstPick, hourLater, layoutWeek, monthOf, monthTitle, monthWeeks, periodText, repeatDates, repeatDefault, repeatLabel, repeatMax, seriesFrom, seriesText, tagOf, timeText, type Repeat } from "../lib/calendar";
 import { todayISO, ym } from "../lib/date";
 import { toast } from "../lib/remote";
 import { deleteEvents, pushEvent, refreshEvents, restoreEvents, saveEvent, useData, useMe, type EventInput } from "../lib/store";
 import { isStaffOnly, type CalendarEvent } from "../lib/types";
 import { Button, Icon, Modal, Sheet, Switch, useEscape } from "../ui";
 import { EventInfo, EventRow, MonthDots, PeriodNav } from "../ui/CalendarParts";
+import { DatePick, ListPick, TimePick } from "../ui/Pickers";
 import { Page } from "./AdminApp";
 
 const LANES = 3;
@@ -239,7 +240,7 @@ function Editor({ edit, wide, onClose, onSaved, onCopy, onDeleted }: { edit: Edi
   const d = useData();
   const { id, init, at } = edit;
   const [v, setV] = useState(init);
-  const [open, setOpen] = useState({ range: init.startDate !== init.endDate, time: !!init.startTime, place: !!init.place, memo: !!init.memo });
+  const [range, setRange] = useState(init.startDate !== init.endDate);
   const [notify, setNotify] = useState(false);
   const [repeat, setRepeat] = useState<Repeat | "">("");
   const [until, setUntil] = useState("");
@@ -247,7 +248,7 @@ function Editor({ edit, wide, onClose, onSaved, onCopy, onDeleted }: { edit: Edi
   const [ask, setAsk] = useState<"save" | "delete" | null>(null);
   const current = d.events?.find((e) => e.id === id);
   const later = current ? seriesFrom(d, current) : [];
-  const last = until || repeatDefault(v.startDate);
+  const last = until >= v.startDate && until <= repeatMax(v.startDate) ? until : repeatDefault(v.startDate);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<EventInput>) => { setV((x) => ({ ...x, ...p })); setErr(""); };
@@ -291,49 +292,36 @@ function Editor({ edit, wide, onClose, onSaved, onCopy, onDeleted }: { edit: Edi
           return <button key={t.id} type="button" role="radio" aria-checked={on} className={on ? "on" : ""} style={on ? { background: t.bg, color: t.fg } : undefined} onClick={() => set({ category: t.id })}>{t.label}</button>;
         })}
       </div>
-      <div className="ev-line">
-        <Icon name="calendarPlain" size={18} />
-        <input type="date" value={v.startDate} aria-label="시작일" required onChange={(e) => { const s = e.target.value; if (s) set({ startDate: s, endDate: open.range ? (v.endDate < s ? s : v.endDate) : s }); }} />
-        {open.range ? <>~<input type="date" value={v.endDate} min={v.startDate} aria-label="종료일" required onChange={(e) => e.target.value && set({ endDate: e.target.value })} /><X label="기간 취소" onClick={() => { set({ endDate: v.startDate }); setOpen({ ...open, range: false }); }} /></>
-          : <button type="button" className="ev-add" onClick={() => { set({ endDate: addDays(v.startDate, 1) }); setOpen({ ...open, range: true }); }}>기간</button>}
-      </div>
-      {current?.seriesId ? (
-        <div className="ev-line"><Icon name="repeat" size={18} /><span className="t-xs sb">{seriesText(current)}{later.length > 1 ? ` · 이후 ${later.length - 1}개 더 있음` : " · 마지막 일정"}</span></div>
-      ) : (
-        <div className="ev-line ev-repeat">
-          <Icon name="repeat" size={18} />
-          <select value={repeat} aria-label="반복" onChange={(e) => { setRepeat(e.target.value as Repeat | ""); setErr(""); }}>
-            <option value="">반복 안 함</option>
-            {(["week", "nth", "date"] as const).map((k) => <option key={k} value={k}>{repeatLabel(k, v.startDate)}</option>)}
-          </select>
-          {repeat && <><input type="date" value={last} min={v.startDate} max={repeatMax(v.startDate)} aria-label="반복 종료일" required onChange={(e) => { setUntil(e.target.value); setErr(""); }} /><span className="t-xs">까지</span></>}
-        </div>
-      )}
-      {repeat && <p className="t-xs muted">{last > repeatMax(v.startDate) ? "반복은 1년까지 만들 수 있습니다." : `일정 ${repeatDates(repeat, v.startDate, last).length}개가 한 번에 등록됩니다. (최대 1년)`}</p>}
-      {open.time && (
-        <div className="ev-line">
-          <Icon name="clock" size={18} />
-          <select value={v.startTime ?? ""} aria-label="시작 시간" onChange={(e) => set({ startTime: e.target.value, endTime: hourLater(e.target.value) })}>{TIMES.map((t) => <option key={t} value={t}>{fmtHM(t)}</option>)}</select>~
-          <select value={v.endTime ?? ""} aria-label="종료 시간" onChange={(e) => set({ endTime: e.target.value || null })}><option value="">안 정함</option>{TIMES.filter((t) => v.startDate !== v.endDate || t > (v.startTime ?? "")).map((t) => <option key={t} value={t}>{fmtHM(t)}</option>)}</select>
-          <X label="시간 지우기" onClick={() => { set({ startTime: null, endTime: null }); setOpen({ ...open, time: false }); }} />
-        </div>
-      )}
-      {open.place && (
-        <div className="ev-line">
-          <Icon name="pin" size={18} />
-          <input value={v.place ?? ""} maxLength={40} placeholder="장소" aria-label="장소" autoFocus={!init.place} onChange={(e) => set({ place: e.target.value })} />
-          <X label="장소 지우기" onClick={() => { set({ place: null }); setOpen({ ...open, place: false }); }} />
-        </div>
-      )}
-      {open.memo && <textarea value={v.memo ?? ""} maxLength={EVENT_MEMO_MAX} rows={4} placeholder="메모 (준비물, 안내 사항, 사이트 주소)" aria-label="메모" autoFocus={!init.memo} onChange={(e) => set({ memo: e.target.value })} />}
-      {(!open.time || !open.place || !open.memo) && (
-        <div className="row g6 wrap">
-          {!open.time && <button type="button" className="ev-add" onClick={() => { set({ startTime: "10:00", endTime: "11:00" }); setOpen({ ...open, time: true }); }}>+ 시간</button>}
-          {!open.place && <button type="button" className="ev-add" onClick={() => setOpen({ ...open, place: true })}>+ 장소</button>}
-          {!open.memo && <button type="button" className="ev-add" onClick={() => setOpen({ ...open, memo: true })}>+ 메모</button>}
-        </div>
-      )}
-      <div className="row between"><span className="t-xs muted">저장할 때 교사에게 휴대폰 알림 보내기</span><Switch on={notify} onChange={setNotify} label="교사에게 휴대폰 알림 보내기" /></div>
+      <Row icon="calendarPlain" name="날짜">
+        <DatePick short={range} label={range ? "시작일" : "날짜"} value={v.startDate} from={v.startDate} to={v.endDate} onChange={(day) => set({ startDate: day, endDate: range && v.endDate > day ? v.endDate : day })} />
+        {range ? (
+          <>
+            <span>~</span>
+            <DatePick short label="종료일" value={v.endDate} min={v.startDate} from={v.startDate} to={v.endDate} onChange={(day) => set({ endDate: day })} />
+            <X label="기간 취소" onClick={() => { set({ endDate: v.startDate }); setRange(false); }} />
+          </>
+        ) : <button type="button" className="ev-add" onClick={() => { set({ endDate: addDays(v.startDate, 1) }); setRange(true); }}>기간</button>}
+      </Row>
+      <Row icon="clock" name="시간">
+        <TimePick label="시작 시간" value={v.startTime} none="하루 종일" onChange={(t) => set({ startTime: t, endTime: t && hourLater(t) })} />
+        {v.startTime && <><span>~</span><TimePick label="종료 시간" value={v.endTime} none="안 정함" after={v.startDate === v.endDate ? v.startTime : null} onChange={(t) => set({ endTime: t })} /></>}
+      </Row>
+      <Row icon="repeat" name="반복" wrap>
+        {current?.seriesId ? <span className="sb">{seriesText(current)}{later.length > 1 ? ` · 이후 ${later.length - 1}개 더 있음` : " · 마지막 일정"}</span> : (
+          <>
+            <ListPick<Repeat | ""> label="반복" value={repeat} options={[["", "반복 안 함"], ...(["week", "nth", "date"] as const).map((k) => [k, repeatLabel(k, v.startDate)] as const)]} onChange={(k) => { setRepeat(k); setErr(""); }} />
+            {repeat && <><DatePick short label="반복 종료일" value={last} min={v.startDate} max={repeatMax(v.startDate)} onChange={(day) => { setUntil(day); setErr(""); }} /><span>까지</span></>}
+          </>
+        )}
+      </Row>
+      {repeat && <p className="t-xs muted ev-note">일정 {repeatDates(repeat, v.startDate, last).length}개가 한 번에 등록됩니다. (최대 1년)</p>}
+      <Row icon="pin" name="장소">
+        <input value={v.place ?? ""} maxLength={40} placeholder="장소 (선택)" aria-label="장소" onChange={(e) => set({ place: e.target.value || null })} />
+      </Row>
+      <Row icon="note" name="메모" top>
+        <textarea value={v.memo ?? ""} maxLength={EVENT_MEMO_MAX} rows={6} placeholder="준비물, 안내 사항, 사이트 주소 (선택)" aria-label="메모" onChange={(e) => set({ memo: e.target.value || null })} />
+      </Row>
+      <div className="row between"><span className="muted">저장할 때 교사에게 휴대폰 알림 보내기</span><Switch on={notify} onChange={setNotify} label="교사에게 휴대폰 알림 보내기" /></div>
       {err && <p className="t-xs c-error" role="alert">{err}</p>}
       {ask ? (
         <div className="ev-ask" role="group" aria-label="반복 일정 적용 범위">
@@ -344,17 +332,21 @@ function Editor({ edit, wide, onClose, onSaved, onCopy, onDeleted }: { edit: Edi
         </div>
       ) : (
       <div className="row g6 ev-foot">
-        {id && <Button size="s" className="btn-del" variant="outline" disabled={busy} onClick={() => void remove()}><Icon name="trash" size={15} />삭제</Button>}
-        {id && <Button size="s" variant="outline" disabled={busy} title="같은 내용으로 날짜만 바꿔 하나 더 만듭니다" onClick={() => { onCopy(v); toast("같은 내용으로 새 일정을 만듭니다. 날짜를 고르고 저장하세요."); }}><Icon name="copy" size={15} />복사</Button>}
+        {id && <Button size={wide ? "m" : "s"} className="btn-del" variant="outline" disabled={busy} onClick={() => void remove()}><Icon name="trash" size={15} />삭제</Button>}
+        {id && <Button size={wide ? "m" : "s"} variant="outline" disabled={busy} title="같은 내용으로 날짜만 바꿔 하나 더 만듭니다" onClick={() => { onCopy(v); toast("같은 내용으로 새 일정을 만듭니다. 날짜를 고르고 저장하세요."); }}><Icon name="copy" size={15} />복사</Button>}
         <span className="grow" />
-        <Button size="s" variant="outline" disabled={busy} onClick={close}>취소</Button>
-        <Button size="s" type="submit" disabled={busy}>저장</Button>
+        <Button size={wide ? "m" : "s"} variant="outline" disabled={busy} onClick={close}>취소</Button>
+        <Button size={wide ? "m" : "s"} type="submit" disabled={busy}>저장</Button>
       </div>
       )}
     </form>
   );
   if (!wide) return <Sheet onClose={close}>{form}</Sheet>;
   return <Popover at={at} onClose={close} label={id ? "일정 수정" : "일정 등록"}>{form}</Popover>;
+}
+
+function Row({ icon, name, top, wrap, children }: { icon: string; name: string; top?: boolean; wrap?: boolean; children: React.ReactNode }) {
+  return <div className={`ev-line ${top ? "top" : ""}`}><span className="ev-name"><Icon name={icon} size={18} />{name}</span><div className={`ev-val ${wrap ? "wrap" : ""}`}>{children}</div></div>;
 }
 
 function X({ label, onClick }: { label: string; onClick: () => void }) {
