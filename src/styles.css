@@ -789,7 +789,14 @@ button.tc-box:disabled { opacity: .35; }
 .tc-sum small { font-size: 11px; }
 .pk-count { width: 264px; max-width: 100%; }
 .pk-count h4 { margin: 0; padding: 4px 4px 10px; font-size: 14px; font-weight: 700; }
+.pk-count h4 small { display: block; margin-top: 4px; font-size: 13px; font-weight: 500; color: var(--muted); }
 .pk-count .pk-times button { height: 46px; font-size: 15px; }
+@media (max-width: 767px) {
+  .pk-back.mid { background: rgba(51, 49, 46, 0.45); }
+  .pk-back.mid .pk-pop { padding: 16px; }
+  .pk-count { width: 288px; }
+  .pk-count .pk-times button { height: 52px; font-size: 16px; }
+}
 /* 홈 메세지 팝업: 사진 메세지는 화면 2/3 이상 높이로 사진을 크게 */
 .sheet.sheet-tall { min-height: 72dvh; }
 .sheet-tall .msg-roll { flex: 1; min-height: 0; display: flex; }

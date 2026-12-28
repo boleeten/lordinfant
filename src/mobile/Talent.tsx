@@ -80,7 +80,7 @@ export function TalentCells({ student, month, sundays, first }: { student: Stude
             {box("family", 0, false, dt)}
             {fresh && (
               <td className="tc tc-pray">
-                <CountPick className="tc-count" label={`${student.name} 축복기도문 ${fmtMD(dt)} 주 횟수`} value={periodCount(d, student.id, "prayer", dt)} max={PRAYER_WEEK_MAX} disabled={!can} onChange={(n) => say(setPrayer(student.id, dt, n))} />
+                <CountPick className="tc-count" label={`${student.name} 축복기도문 · ${fmtMD(dt)} 주`} value={periodCount(d, student.id, "prayer", dt)} max={PRAYER_WEEK_MAX} disabled={!can} onChange={(n) => say(setPrayer(student.id, dt, n))} />
               </td>
             )}
           </Fragment>
@@ -128,7 +128,7 @@ function QuickNew({ student, date }: { student: Student; date: string }) {
       })}
       <div className={`tq-step ${week ? "on" : ""}`} role="group" aria-label={`${student.name} 축복기도문`}>
         <button type="button" aria-label="축복기도문 1회 빼기" disabled={!can || week <= 0} onClick={() => set(week - 1)}><Icon name="minus" size={18} stroke={2.4} /></button>
-        <CountPick className="tq-mid" label={`${student.name} 축복기도문 이번 주 횟수`} value={week} max={PRAYER_WEEK_MAX} disabled={!can} onChange={set}>
+        <CountPick className="tq-mid" label={`${student.name} 축복기도문 · ${fmtMD(date)} 주`} value={week} max={PRAYER_WEEK_MAX} disabled={!can} onChange={set}>
           <span>축복기도문 {total}회</span>
           <small>{prayerPoints(total)}점 · {fmtMD(date)} 주 {week}회</small>
         </CountPick>

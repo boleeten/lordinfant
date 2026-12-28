@@ -21,7 +21,8 @@ function Field({ label, text, dim, className, children }: { label: string; text:
   );
 }
 
-function Layer({ anchor, label, onClose, children }: { anchor: HTMLElement; label: string; onClose: () => void; children: ReactNode }) {
+/** center: 휴대폰 폭에서는 누른 칸 옆이 아니라 화면 중앙에 띄운다 */
+function Layer({ anchor, label, center, onClose, children }: { anchor: HTMLElement; label: string; center?: boolean; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const closing = useRef(onClose);
   closing.current = onClose;
@@ -30,6 +31,11 @@ function Layer({ anchor, label, onClose, children }: { anchor: HTMLElement; labe
     const place = () => {
       const a = anchor.getBoundingClientRect();
       const { offsetWidth: w, offsetHeight: h } = el;
+      if (center && innerWidth < 768) {
+        el.style.left = `${(innerWidth - w) / 2}px`;
+        el.style.top = `${Math.max(8, (innerHeight - h) / 2)}px`;
+        return;
+      }
       const below = a.bottom + 6 + h <= innerHeight - 8;
       const top = below ? a.bottom + 6 : a.top - 6 - h >= 8 ? a.top - 6 - h : innerHeight - h - 8;
       el.style.left = `${Math.max(8, Math.min(a.left, innerWidth - w - 8))}px`;
@@ -41,7 +47,7 @@ function Layer({ anchor, label, onClose, children }: { anchor: HTMLElement; labe
     ro.observe(el);
     window.addEventListener("resize", place);
     return () => { ro.disconnect(); window.removeEventListener("resize", place); };
-  }, [anchor]);
+  }, [anchor, center]);
   useEffect(() => {
     // Esc 는 이 레이어만 닫고, 뒤의 입력창은 그대로 둔다
     const h = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); closing.current(); } };
@@ -50,7 +56,7 @@ function Layer({ anchor, label, onClose, children }: { anchor: HTMLElement; labe
   }, []);
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   return createPortal(
-    <div className="pk-back" onPointerDown={stop} onKeyDown={stop} onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onClose(); }}>
+    <div className={`pk-back ${center ? "mid" : ""}`} onPointerDown={stop} onKeyDown={stop} onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onClose(); }}>
       <div ref={box} className="pk-pop" role="dialog" aria-modal="true" aria-label={label}>{children}</div>
     </div>,
     document.body,
@@ -157,9 +163,9 @@ export function CountPick({ label, value, max, disabled, className, onChange, ch
     <>
       <button ref={btn} type="button" className={`${className ?? ""} ${value ? "on" : ""}`} disabled={disabled} aria-haspopup="dialog" aria-expanded={open} aria-label={`${label}: ${value}회`} onClick={() => setOpen(true)}>{children ?? (value || "")}</button>
       {open && (
-        <Layer anchor={btn.current!} label={label} onClose={close}>
+        <Layer anchor={btn.current!} label={label} center onClose={close}>
           <div className="pk-count" onKeyDown={arrows(4)}>
-            <h4>이 주에 몇 번 했나요?</h4>
+            <h4>{label}<small>이 주에 몇 번 했나요?</small></h4>
             <div className="pk-times">
               {Array.from({ length: max + 1 }, (_, n) => <button key={n} type="button" data-cell data-on={n === value || undefined} aria-pressed={n === value} className={n === value ? "on" : ""} onClick={() => { onChange(n); close(); }}>{n}회</button>)}
             </div>
