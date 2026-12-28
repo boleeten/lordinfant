@@ -15,6 +15,7 @@ import { Classes, Dashboard, Students, Teachers } from "./Manage";
 import { InstallGuide } from "../ui/InstallGuide";
 import { Notes, StudentAttendance, TeacherAttendance } from "./Records";
 import { Messages } from "./Messages";
+import { Calendar } from "./Calendar";
 import { Talents } from "./Talents";
 import { QuickCheck } from "./QuickCheck";
 import { Accounts, NotifySettings, Sheets, YearSettings } from "./Settings";
@@ -36,16 +37,18 @@ const MENU = [
   ["year", "gear", "학년도·운영 설정"],
   ["teacher-attendance", "user", "교사 출결현황"],
   ["messages", "mail", "교사별 메세지 전달"],
+  ["calendar", "calendarPlain", "캘린더"],
   ["accounts", "shield", "관리자 계정 관리"],
 ] as const;
 
 /** 조회 권한 일반 관리자(staff)에게 보이는 메뉴 */
-const STAFF_MENU = ["check", "students", "attendance", "talents"];
+const STAFF_MENU = ["check", "students", "attendance", "talents", "calendar"];
 const adminRole = (u: User) => (u.roles.includes("super") ? "최고 관리자" : isStaffOnly(u) ? "일반 관리자 (조회)" : "일반 관리자");
 
 let openSidebar: (() => void) | null = null;
 
-export function Page({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
+/** week={false}: 주일을 고를 필요가 없는 화면(캘린더)에서 날짜 선택을 감춘다 */
+export function Page({ title, sub, week = true, children }: { title: string; sub: string; week?: boolean; children: ReactNode }) {
   const d = useData();
   const u = useMe()!;
   const { date, setDate } = useAdminDate();
@@ -68,7 +71,7 @@ export function Page({ title, sub, children }: { title: string; sub: string; chi
           <h1 className="ellipsis">{title}</h1>
           <span className="t-xs muted sub ellipsis">{sub}</span>
         </div>
-        <WeekPicker date={date} setDate={setDate} />
+        {week && <WeekPicker date={date} setDate={setDate} />}
         {!isStaffOnly(u) && (
           <Link to="/admin/notify" className="icon-btn top-bell" aria-label="알림 설정">
             <Icon name="bell" size={20} />
@@ -77,7 +80,7 @@ export function Page({ title, sub, children }: { title: string; sub: string; chi
         <UserMenu name={u.name} role={role} />
       </header>
       <main className="content">
-        <div ref={bar} className="week-bar-wrap"><WeekPicker date={date} setDate={setDate} variant="bar" /></div>
+        {week && <div ref={bar} className="week-bar-wrap"><WeekPicker date={date} setDate={setDate} variant="bar" /></div>}
         {children}
       </main>
     </div>
@@ -314,6 +317,7 @@ export default function AdminApp() {
           <Route path="students" element={<Students />} />
           <Route path="attendance" element={<StudentAttendance />} />
           <Route path="talents" element={<Talents />} />
+          <Route path="calendar" element={<Calendar />} />
           <Route path="*" element={<Navigate to="/admin/check" replace />} />
         </Routes>
         ) : (
@@ -326,6 +330,7 @@ export default function AdminApp() {
           <Route path="attendance" element={<StudentAttendance />} />
           <Route path="notes" element={u.roles.includes("super") ? <Notes /> : <Navigate to="/admin" replace />} />
           <Route path="talents" element={<Talents />} />
+          <Route path="calendar" element={<Calendar />} />
           <Route path="sheets" element={<Sheets />} />
           <Route path="notify" element={<NotifySettings />} />
           <Route path="year" element={<YearSettings />} />

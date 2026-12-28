@@ -799,3 +799,94 @@ button.tc-box:disabled { opacity: .35; }
 .roster button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 4px; background: none; border: 0; text-align: left; cursor: pointer; }
 .roster button:hover { background: var(--canvas); }
 .roster button > .muted { margin-left: auto; }
+
+/* ───────── 캘린더 ───────── */
+.cal-wd { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; font-size: 12px; color: var(--muted); padding: 6px 0; }
+.cal-wd span:first-child { color: var(--error-text); }
+.ev-tag { flex: none; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+.ev-memo { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; background: var(--canvas); border-radius: 12px; padding: 14px; }
+/* 휴대폰 월 달력 */
+.cal-dots { padding: 8px; touch-action: pan-y; }
+.cal-dots-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cal-dot-day { height: 48px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding-top: 5px; }
+.cal-dot-day .num { width: 26px; height: 26px; line-height: 26px; border-radius: 13px; text-align: center; font-weight: 600; }
+.cal-dot-day.sun .num { color: var(--error-text); }
+.cal-dot-day.out { opacity: 0.4; }
+.cal-dot-day.today .num { box-shadow: inset 0 0 0 1.5px var(--primary); }
+.cal-dot-day.on .num { background: var(--primary-text); color: #fff; box-shadow: none; }
+.cal-dot-row { display: flex; gap: 3px; height: 5px; }
+.cal-dot-row i { width: 5px; height: 5px; border-radius: 50%; }
+.ev-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px 16px; min-height: 48px; }
+.ev-row > i { width: 4px; align-self: stretch; border-radius: 2px; flex: none; }
+.ev-row > .col { min-width: 0; }
+.ev-row strong { overflow-wrap: anywhere; }
+.cal-wk { padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; }
+.cal-wk h3 { font-size: 13px; font-weight: 700; }
+.cal-wk.today { box-shadow: inset 0 0 0 1.5px var(--primary); }
+.cal-wk .ev-row { padding: 8px 0; }
+.ev-home { display: flex; align-items: center; gap: 12px; padding: 14px 16px; color: inherit; }
+.ev-home-day { flex: none; width: 58px; font-weight: 700; color: var(--primary-text); white-space: nowrap; }
+.cal-quick { display: flex; gap: 8px; }
+.cal-quick input { flex: 1; min-width: 0; height: 52px; border: 0; outline: 0; border-radius: 14px; padding: 0 16px; font-size: 16px; background: #fff; box-shadow: inset 0 0 0 1px var(--border); color: var(--text); }
+.cal-quick input:focus { box-shadow: inset 0 0 0 1.5px var(--primary); }
+.cal-quick button { width: 52px; height: 52px; border-radius: 14px; background: var(--primary); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+/* PC 월 달력 */
+.cal-week { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 130px; border-left: 1px solid var(--border); }
+.cal-week:nth-child(2) { border-top: 1px solid var(--border); }
+.cal-day { position: relative; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 5px 6px; text-align: right; min-width: 0; user-select: none; -webkit-user-select: none; }
+.can-edit .cal-day { cursor: pointer; }
+.cal-day.sun { background: #fdfaf3; }
+.cal-day.sel { background: #fdf0cf; }
+.cal-num { display: inline-block; min-width: 24px; height: 24px; line-height: 24px; font-size: 13px; font-weight: 600; }
+.cal-day.sun .cal-num { color: var(--error-text); }
+.cal-day.out .cal-num { opacity: 0.5; }
+.cal-num.today, .cal-day.sun .cal-num.today { background: var(--primary-text); color: #fff; border-radius: 12px; text-align: center; padding: 0 6px; }
+.cal-plus { position: absolute; left: 5px; top: 5px; width: 26px; height: 26px; border-radius: 8px; background: #fff; color: var(--primary-text); box-shadow: 0 0 0 1px var(--border), 0 2px 5px rgba(0, 0, 0, 0.1); display: inline-flex; align-items: center; justify-content: center; opacity: 0; }
+.cal-day:hover .cal-plus, .cal-plus:focus-visible { opacity: 1; }
+.dragging .cal-plus { opacity: 0 !important; }
+.cal-more { position: absolute; left: 4px; bottom: 4px; font-size: 11px; font-weight: 600; color: var(--muted); padding: 2px 5px; border-radius: 5px; }
+.cal-more:hover { background: var(--warm); }
+.cal-bars { position: absolute; left: 0; right: 0; top: 34px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: 22px; row-gap: 2px; pointer-events: none; }
+.cal-bar { position: relative; pointer-events: auto; min-width: 0; display: flex; align-items: center; text-align: left; font-size: 12px; font-weight: 600; padding: 0 7px; user-select: none; -webkit-user-select: none; }
+.cal-bar.head { margin-left: 4px; border-radius: 6px 0 0 6px; }
+.cal-bar.tail { margin-right: 5px; border-radius: 0 6px 6px 0; }
+.cal-bar.head.tail { border-radius: 6px; }
+.cal-bar small { font-size: 11px; font-weight: 500; margin-right: 4px; }
+.cal-bar:hover { filter: brightness(0.96); }
+.cal-bar.moving { box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2); z-index: 2; }
+.dragging, .dragging * { cursor: grabbing !important; }
+.cal-edge { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; }
+.cal-edge.l { left: 0; }
+.cal-edge.r { right: 0; }
+/* 일정 입력창 */
+.ev-pop-back { position: fixed; inset: 0; z-index: 50; }
+.ev-pop { position: fixed; width: 380px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); overflow: auto; background: #fff; border-radius: 16px; padding: 18px; box-shadow: 0 0 0 1px var(--border), 0 16px 40px rgba(0, 0, 0, 0.18); }
+.ev-form { display: flex; flex-direction: column; gap: 14px; }
+.ev-title { width: 100%; border: 0; outline: 0; font-size: 18px; font-weight: 700; padding: 4px 0 10px; border-bottom: 1.5px solid var(--border); color: var(--text); background: transparent; }
+.ev-title:focus { border-color: var(--primary); }
+.ev-title::placeholder { color: var(--muted); font-weight: 500; }
+.ev-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.ev-tags button { font-size: 12px; font-weight: 600; height: 30px; padding: 0 10px; border-radius: 8px; color: var(--muted); box-shadow: inset 0 0 0 1px var(--border); }
+.ev-tags button.on { box-shadow: inset 0 0 0 1.5px currentColor; }
+.ev-line { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.ev-line input, .ev-line select { flex: 1; min-width: 0; height: 38px; border: 0; outline: 0; border-radius: 9px; background: var(--canvas); padding: 0 9px; font-size: 13px; color: var(--text); }
+.ev-line :is(input, select):focus, .ev-form textarea:focus { box-shadow: inset 0 0 0 1.5px var(--primary); }
+.ev-form textarea { width: 100%; border: 0; outline: 0; border-radius: 10px; background: var(--canvas); padding: 10px 12px; font: inherit; font-size: 13px; line-height: 1.5; resize: vertical; color: var(--text); }
+.ev-add { flex: none; font-size: 12px; font-weight: 600; color: var(--primary-text); background: var(--soft); height: 32px; padding: 0 11px; border-radius: 8px; }
+.ev-x { flex: none; width: 28px; height: 28px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
+.undo-bar { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); z-index: 49; background: var(--text); color: #fff; border-radius: 12px; padding: 8px 8px 8px 18px; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px); box-shadow: var(--shadow-lg); }
+.undo-bar button { color: #ffd37a; font-weight: 700; padding: 8px 12px; white-space: nowrap; }
+@media (max-width: 860px) {
+  .ev-title { font-size: 20px; }
+  .ev-line input, .ev-line select, .ev-form textarea { font-size: 16px; height: 44px; }
+  .ev-form textarea { height: auto; }
+  .ev-line input[type="date"] { font-size: 15px; padding: 0 6px; }
+  .ev-tags button, .ev-add { height: 40px; font-size: 13px; }
+  .ev-x { width: 40px; height: 40px; }
+  .ev-foot .btn.s { height: 44px; font-size: 14px; }
+}
+@media (max-width: 374px) {
+  .ev-line > svg { display: none; }
+  .ev-line select { padding: 0 4px; }
+  .ev-x { width: 32px; }
+}

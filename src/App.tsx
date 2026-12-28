@@ -8,6 +8,7 @@ import type { Role } from "./lib/types";
 import { AttendanceCheck } from "./mobile/Attendance";
 import { EntrySelect, ForcedPassword, Login } from "./mobile/Auth";
 import { History } from "./mobile/History";
+import { TeacherCalendar } from "./mobile/Calendar";
 import { TalentPage } from "./mobile/Talent";
 import { afterLoginPath, homePath } from "./mobile/Shell";
 import { HeadHome, MyInfo, Notifications, StudentDetail, StudentList, TeacherHome } from "./mobile/Teacher";
@@ -69,6 +70,7 @@ export default function App() {
         <Route path="/t/students/:id" element={T(<StudentDetail />)} />
         <Route path="/t/history" element={T(<History mode="student" />)} />
         <Route path="/t/talents" element={T(<TalentPage />)} />
+        <Route path="/t/calendar" element={T(<TeacherCalendar base="/t" />)} />
         <Route path="/t/me" element={T(<MyInfo base="/t" />)} />
         <Route path="/t/messages" element={T(<Inbox base="/t" />)} />
         <Route path="/t/messages/:id" element={T(<MessageDetail base="/t" />)} />
@@ -76,6 +78,7 @@ export default function App() {
         <Route path="/h/notifications" element={H(<Notifications base="/h" />)} />
         <Route path="/h/check" element={H(<AttendanceCheck mode="teacher" />)} />
         <Route path="/h/history" element={H(<History mode="teacher" />)} />
+        <Route path="/h/calendar" element={H(<TeacherCalendar base="/h" />)} />
         <Route path="/h/me" element={H(<MyInfo base="/h" />)} />
         <Route path="/h/messages" element={H(<Inbox base="/h" />)} />
         <Route path="/h/messages/:id" element={H(<MessageDetail base="/h" />)} />

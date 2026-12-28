@@ -182,6 +182,24 @@ export interface Talent {
   createdAt: string;
 }
 
+/** 영아부 일정 (관리자가 등록, 교사는 보기만) */
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  /** 태그 id (lib/calendar.ts 의 EVENT_TAGS) */
+  category: string;
+  place: string | null;
+  memo: string | null;
+  startDate: string;
+  endDate: string;
+  /** "HH:MM". 비어 있으면 하루 종일 */
+  startTime: string | null;
+  endTime: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Data {
   version: number;
   users: User[];
@@ -205,6 +223,8 @@ export interface Data {
   receipts?: MessageReceipt[];
   /** 달란트 체크·사용 기록 */
   talents?: Talent[];
+  /** 캘린더 일정 */
+  events?: CalendarEvent[];
   settings: Settings;
 }
 

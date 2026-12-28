@@ -1,8 +1,9 @@
 // 데모 모드용 예시 데이터. 실제 인물이 아닌 가상의 이름·연락처다.
+import { addDays } from "./calendar";
 import { addWeeks, currentSunday, sundaysOfYear, ym } from "./date";
 import { classLong, classShort, DEPT, GRADES, GROUPS } from "../config/dept";
 
-import type { Assignment, ClassRoom, Data, Mark, Role, Student, Talent, User } from "./types";
+import type { Assignment, CalendarEvent, ClassRoom, Data, Mark, Role, Student, Talent, User } from "./types";
 
 export const DEMO_PASSWORD = "demo1234";
 export const TEMP_PASSWORD = "temp1234";
@@ -262,6 +263,19 @@ export function buildSeed(): Data {
       if (firstHalf > 0) talents.push({ id: `t${tid++}`, studentId: s.id, date: `${year}-06-30`, kind: "spend", amount: -firstHalf, memo: "상반기 리셋", authorId: "u_admin_lee01", createdAt: at(`${year}-06-30`, "13:30") });
     }
 
+  // ── 캘린더 예시 일정 (이번 주 주일 기준) ──
+  const ev = (n: number, title: string, category: string, from: number, days: number, startTime: string | null, endTime: string | null, place: string | null, memo: string | null = null): CalendarEvent => ({
+    id: `ev_demo${n}`, title, category, place, memo, startDate: addDays(cur, from), endDate: addDays(cur, from + days - 1), startTime, endTime, createdBy: "u_admin_lee01", createdAt: at(cur, "13:00"), updatedAt: at(cur, "13:00"),
+  });
+  const events = [
+    ev(1, "주일 예배", "worship", 0, 1, "11:00", "12:00", "영아부실"),
+    ev(2, "교사 모임", "teacher", 0, 1, "13:00", "14:00", "영아부실", "다음 달 반 운영을 나눕니다."),
+    ev(3, "소그룹모임", "small", 5, 1, "19:30", "21:00", null),
+    ev(4, "주일 예배", "worship", 7, 1, "11:00", "12:00", "영아부실"),
+    ev(5, "행사 준비 주간", "prep", 8, 5, null, null, null, "준비물: 색종이, 풀, 이름표"),
+    ev(6, "영아부 가족 행사", "event", 14, 1, "10:30", "13:00", "본당"),
+  ];
+
   return {
     version: 1,
     users,
@@ -278,6 +292,7 @@ export function buildSeed(): Data {
     messages,
     receipts,
     talents,
+    events,
     settings: defaultSettings(year),
   };
 }

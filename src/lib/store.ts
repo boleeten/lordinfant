@@ -6,7 +6,7 @@ import { fmtDot, todayISO } from "./date";
 import { blobToDataUrl } from "./image";
 import { KIND_LABEL, periodCount, periodOf, TALENT, talentOf, talentYear, type EarnKind } from "./talents";
 import { formatPhone, PARENT_REQUIRED } from "./phone";
-import { attendsClass, type MessageLink, type TeacherMessage, type AppNotification, type AssignKind, type ClassRoom, type Data, type Mark, type Note, type NoteComment, type Role, type Student, type StudentStatus, type Talent, type User } from "./types";
+import { attendsClass, type MessageLink, type TeacherMessage, type AppNotification, type AssignKind, type ClassRoom, type CalendarEvent, type Data, type Mark, type Note, type NoteComment, type Role, type Student, type StudentStatus, type Talent, type User } from "./types";
 
 const DATA_KEY = "infant-demo-v4";
 const SESSION_KEY = "infant-session";
@@ -49,7 +49,7 @@ function load(): Data {
 
 function emptyData(): Data {
   const s = buildSeed();
-  return { ...s, users: [], classes: [], assignments: [], students: [], studentMarks: {}, teacherMarks: {}, sessions: {}, notes: [], notifications: [], notifLogs: [], audits: [] };
+  return { ...s, users: [], classes: [], assignments: [], students: [], studentMarks: {}, teacherMarks: {}, sessions: {}, notes: [], notifications: [], notifLogs: [], audits: [], events: [] };
 }
 
 function persist(d: Data) {
@@ -1132,6 +1132,82 @@ export function resetDemo() {
   userId = null;
   localStorage.removeItem(SESSION_KEY);
   emit();
+}
+
+// ───────── 캘린더 (영아부 전용, 기획: docs/캘린더-기획안.md) ─────────
+export type EventInput = Pick<CalendarEvent, "title" | "category" | "place" | "memo" | "startDate" | "endDate" | "startTime" | "endTime">;
+
+const eventError = (err: string) =>
+  /calendar_events/.test(err) && /exist|schema cache|find the table/i.test(err)
+    ? "DB에 캘린더 표가 아직 없습니다. Supabase SQL Editor에서 안내된 SQL을 먼저 실행해 주세요."
+    : `일정을 저장하지 못했습니다. (${err})`;
+const eventWhen = (e: EventInput) => `${e.startDate}${e.endDate !== e.startDate ? ` ~ ${e.endDate}` : ""}${e.startTime ? ` ${e.startTime}` : ""}`;
+
+/** 일정을 등록하거나 고친다. 화면을 먼저 바꾸고, 저장에 실패하면 되돌린 뒤 오류 문구를 돌려준다 */
+export async function saveEvent(input: EventInput, id?: string): Promise<string | CalendarEvent> {
+  const title = input.title.trim();
+  if (!title) return "제목을 입력해 주세요.";
+  if (input.endDate < input.startDate) return "종료일이 시작일보다 빠릅니다.";
+  if (input.startDate === input.endDate && input.startTime && input.endTime && input.endTime <= input.startTime) return "종료 시간이 시작 시간보다 빠릅니다.";
+  const before = (data.events ?? []).find((e) => e.id === id);
+  if (id && !before) return "이미 삭제된 일정입니다.";
+  const ev: CalendarEvent = {
+    ...input,
+    title,
+    place: input.place?.trim() || null,
+    memo: input.memo?.trim() || null,
+    endTime: input.startTime ? input.endTime : null,
+    id: id ?? `ev_${Date.now().toString(36)}${uid()}`,
+    createdBy: before ? before.createdBy : userId,
+    createdAt: before?.createdAt ?? now(),
+    updatedAt: now(),
+  };
+  return putEvent(ev, before);
+}
+
+async function putEvent(ev: CalendarEvent, before?: CalendarEvent): Promise<string | CalendarEvent> {
+  const without = () => (data.events ?? []).filter((e) => e.id !== ev.id);
+  data.events = [...without(), ev];
+  emit();
+  const err = await remote.upsertMany("calendar_events", [ev]);
+  if (err) {
+    data.events = before ? [...without(), before] : without();
+    emit();
+    return eventError(err);
+  }
+  audit(before ? "일정 수정" : "일정 등록", ev.title, before ? `${before.title} · ${eventWhen(before)}` : "-", eventWhen(ev));
+  emit();
+  return ev;
+}
+
+/** 되돌리기: 옮기거나 지우기 전의 일정으로 다시 저장한다 */
+export const restoreEvent = (ev: CalendarEvent) => putEvent(ev, (data.events ?? []).find((e) => e.id === ev.id));
+
+export async function deleteEvent(id: string): Promise<string | null> {
+  const ev = (data.events ?? []).find((e) => e.id === id);
+  if (!ev) return "이미 삭제된 일정입니다.";
+  const err = await remote.removeNow("calendar_events", { id });
+  if (err) return `일정을 지우지 못했습니다. (${err})`;
+  data.events = (data.events ?? []).filter((e) => e.id !== id);
+  audit("일정 삭제", ev.title, eventWhen(ev), "삭제");
+  emit();
+  return null;
+}
+
+/** 다른 사람이 바꾼 일정을 다시 받는다 (홈·캘린더를 열 때) */
+export async function refreshEvents() {
+  const list = await remote.events();
+  if (!list) return;
+  data.events = list;
+  emit();
+}
+
+/** 교사들의 휴대폰으로 일정 알림을 보내고 결과 문구를 돌려준다 */
+export async function pushEvent(id: string): Promise<{ ok: boolean; message: string }> {
+  if (!remoteEnabled) return { ok: true, message: "데모에서는 휴대폰 알림을 보내지 않습니다." };
+  const r = await remote.api<{ recipients: number; reached: number }>("push-reminders", "POST", { event: id });
+  if (typeof r === "string") return { ok: false, message: `일정은 저장했지만 알림은 보내지 못했습니다. (${r})` };
+  return { ok: true, message: `교사 ${r.recipients}명 중 ${r.reached}명의 휴대폰으로 알림을 보냈습니다.` };
 }
 
 // ───────── 달란트 (영아부 전용, 기획: docs/달란트-기획안.md) ─────────

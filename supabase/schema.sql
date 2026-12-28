@@ -511,6 +511,33 @@ create policy talents_insert on infant.talents for insert to authenticated with 
 drop policy if exists talents_delete on infant.talents;
 create policy talents_delete on infant.talents for delete to authenticated using (is_admin() or is_staff() or teaches_student(student_id));
 
+-- ───────── 캘린더 (영아부 전용, 2026-12-28) ─────────
+create table if not exists infant.calendar_events (
+  id text primary key,
+  title text not null check (char_length(title) between 1 and 40),
+  category text not null default 'event' check (char_length(category) <= 20), -- 태그. 이름은 앱(src/lib/calendar.ts)에서 정한다
+  place text check (place is null or char_length(place) <= 40),
+  memo text check (memo is null or char_length(memo) <= 1000),
+  start_date date not null,
+  end_date date not null,
+  start_time time, -- 비어 있으면 하루 종일
+  end_time time,
+  created_by uuid references infant.profiles (id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (end_date >= start_date),
+  check (end_time is null or start_time is not null),
+  check (start_date <> end_date or end_time is null or end_time > start_time)
+);
+create index if not exists calendar_events_date_idx on infant.calendar_events (start_date, end_date);
+alter table infant.calendar_events enable row level security;
+
+-- 보기: 로그인한 모든 교사·관리자 / 등록·수정·삭제: 관리자(일반 '운영'·최고)만
+drop policy if exists calendar_read on infant.calendar_events;
+create policy calendar_read on infant.calendar_events for select to authenticated using (infant.is_member());
+drop policy if exists calendar_write on infant.calendar_events;
+create policy calendar_write on infant.calendar_events for all to authenticated using (infant.is_admin()) with check (infant.is_admin());
+
 -- ───────── 표 접근 권한 ─────────
 -- 새 Supabase 프로젝트는 표 권한을 자동으로 주지 않을 수 있어 직접 준다. 실제로 보이는 줄은 위의 RLS 정책이 정한다.
 -- 로그인하지 않은 사용자(anon)에게는 아무 권한도 주지 않는다.
@@ -552,5 +579,5 @@ where not exists (select 1 from infant.classes);
 
 commit;
 
--- 확인용: 처음 실행했을 때 표 16개, 반 7개(일반 6 + 새친구 1)가 나오면 완료
+-- 확인용: 처음 실행했을 때 표 17개, 반 7개(일반 6 + 새친구 1)가 나오면 완료
 select count(*) as "만들어진 표", (select count(*) from infant.classes) as "반" from pg_tables where schemaname = 'infant';
