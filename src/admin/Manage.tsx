@@ -541,36 +541,65 @@ export function Students() {
   const exportCsv = () =>
     download(`학생명부_${date}.csv`, toCSV([["이름", "성별", "생년월일", "그룹", "나이", "반", "담임교사", "엄마 연락처", "아빠 연락처", "알레르기", "상태", "출석률"], ...rows.map(({ s, c, teacher }) => [s.name, s.gender ?? "", fmtBirth(s.birthDate), c ? `${c.group}부` : "", c ? (c.grade ? gradeShortName(c.grade) : "새친구반") : "", c && c.grade ? c.name || c.no : "", teacher, s.motherPhone, s.fatherPhone, s.allergy, s.status, pctText(personRate(d.studentMarks, s.id, dates).rate)])]));
 
+  /** 학생 CSV 일괄 등록. 규칙: docs/학생_CSV_일괄등록_규칙.md */
   const importCsv = async (file: File) => {
     const all = parseCSV(await file.text());
+    const clean = (v?: string) => (v ?? "").trim();
+    const digits = (v?: string) => clean(v).replace(/[^0-9]/g, "");
     // 첫 줄 제목으로 칸을 찾는다. 성별·생년월일 칸이 없는 예전 양식도 받는다
     const head = (all[0] ?? []).map((h) => h.replace(/\s/g, ""));
-    const col = (re: RegExp, fallback: number) => { const i = head.findIndex((h) => re.test(h)); return i >= 0 ? i : fallback; };
-    const hasGender = head.some((h) => /성별/.test(h));
-    const hasBirth = head.some((h) => /생년월일|생일/.test(h));
-    const base = 1 + (hasGender ? 1 : 0) + (hasBirth ? 1 : 0);
-    const idx = { name: col(/^이름/, 0), sex: hasGender ? col(/성별/, 1) : -1, birth: hasBirth ? col(/생년월일|생일/, 2) : -1, g: col(/^(그룹|부)$/, base), gr: col(/나이|학년/, base + 1), no: col(/^반$/, base + 2), mother: col(/^(엄마|모)/, base + 3), father: col(/^(아빠|부연락처)/, base + 4), allergy: col(/알레르기|알러지/, base + 5) };
-    const lines = all.slice(1).map((r) => { const at = (i: number) => (i >= 0 ? r[i] ?? "" : ""); return [at(idx.name), at(idx.sex), at(idx.g), at(idx.gr), at(idx.no), at(idx.mother), at(idx.father), at(idx.allergy), at(idx.birth)]; });
-    // 이름만 있으면 등록한다. 그룹·나이·반이 비었거나 맞는 반이 없으면 '반 미배정'으로 등록
-    let ok = 0;
+    const re = { name: /^이름/, sex: /성별/, birth: /생년월일|생일/, g: /^(그룹|부)$/, gr: /나이|학년/, no: /^반$/, mother: /^(엄마|어머니|모)/, father: /^(아빠|아버지|부연락처)/, allergy: /알레르기|알러지/, st: /^상태$/ };
+    const known = (h?: string) => !!h && (Object.values(re).some((r) => r.test(h)) || /담임|출석률/.test(h));
+    // 제목을 못 찾으면 예전 양식의 자리로 읽되, 그 자리가 다른 칸이면 읽지 않는다 (엉뚱한 값으로 덮어쓰지 않게)
+    const col = (r: RegExp, fallback: number) => { const i = head.findIndex((h) => r.test(h)); return i >= 0 ? i : fallback >= 0 && !known(head[fallback]) ? fallback : -1; };
+    const base = 1 + (head.some((h) => re.sex.test(h)) ? 1 : 0) + (head.some((h) => re.birth.test(h)) ? 1 : 0);
+    const idx = { name: col(re.name, 0), sex: col(re.sex, -1), birth: col(re.birth, -1), g: col(re.g, base), gr: col(re.gr, base + 1), no: col(re.no, base + 2), mother: col(re.mother, base + 3), father: col(re.father, base + 4), allergy: col(re.allergy, -1), st: col(re.st, -1) };
+    const lines = all.slice(1).map((r) => { const at = (i: number) => (i >= 0 ? clean(r[i]) : ""); return { name: at(idx.name), sex: at(idx.sex), birth: parseBirth(at(idx.birth)), g: at(idx.g), gr: at(idx.gr), no: at(idx.no), mother: formatPhone(at(idx.mother)), father: formatPhone(at(idx.father)), allergy: at(idx.allergy).slice(0, 200), st: at(idx.st).replace(/\s/g, "") }; }).filter((l) => l.name);
+    if (!lines.length) return toast("등록할 학생이 없습니다. 첫 칸에 학생 이름이 있는지 확인해 주세요.", "error");
+    let added = 0;
+    let updated = 0;
     let noPhone = 0;
+    const dup: string[] = []; // 같은 이름이 여러 명이라 고르지 못해 새로 추가
+    const kept: string[] = []; // 적힌 반이 앱에 없어 기존 반 유지
+    const badStatus: string[] = [];
     const unassigned: string[] = [];
-    const clean = (v?: string) => (v ?? "").trim();
-    for (const [rawName, sex, g, gr, no, mother, father, allergy, birth] of lines) {
-      const name = clean(rawName);
-      if (!name) continue;
-      const gender: Gender | null = /^\s*(남|남자|M)\s*$/i.test(sex ?? "") ? "남" : /^\s*(여|여자|F)\s*$/i.test(sex ?? "") ? "여" : null;
-      const num = (v?: string) => clean(v).replace(/[^0-9]/g, "");
-      // 나이나 반 칸에 '새친구'라고 적으면 그 부의 새친구반
-      const nf = /새친구/.test(`${gr ?? ""}${no ?? ""}`);
-      const c = nf ? d.classes.find((x) => x.grade === 0 && String(x.group) === num(g)) : classByName(d.classes, Number(num(g)), no) ?? d.classes.find((x) => String(x.group) === num(g) && x.grade === parseGrade(gr) && String(x.no) === num(no));
-      if (!c) unassigned.push(name);
-      upsertStudent({ name, gender, birthDate: parseBirth(birth), classId: c ? c.id : "", status: "등록", motherPhone: formatPhone(clean(mother)), fatherPhone: formatPhone(clean(father)), allergy: clean(allergy).slice(0, 200), visitor: false });
-      if (!clean(mother) && !clean(father)) noPhone++;
-      ok++;
+    for (const l of lines) {
+      const gender: Gender | null = /^(남|남자|M)$/i.test(l.sex) ? "남" : /^(여|여자|F)$/i.test(l.sex) ? "여" : null;
+      const status = STATUSES.find((x) => x === l.st);
+      if (l.st && !status) badStatus.push(l.name);
+      // 나이·반·상태 칸에 '새친구'라고 적으면 그 부의 새친구반 (한 부뿐이면 그룹을 비워도 된다)
+      const nf = /새친구/.test(l.gr + l.no + l.st);
+      const g = digits(l.g) || (nf && GROUPS.length === 1 ? String(GROUPS[0]) : "");
+      const c = nf ? d.classes.find((x) => x.grade === 0 && String(x.group) === g) : classByName(d.classes, Number(g), l.no) ?? d.classes.find((x) => String(x.group) === g && x.grade === parseGrade(l.gr) && String(x.no) === digits(l.no));
+      // 이름이 한 명이면 그 학생. 앱이나 파일에 같은 이름이 여러 명이면 생년월일·부모 연락처로 고르고, 못 고르면 새로 추가한다
+      const named = d.students.filter((x) => x.status !== "졸업" && x.name.trim() === l.name);
+      const phones = [l.mother, l.father].filter(Boolean).map(digits);
+      const many = named.length > 1 || lines.filter((x) => x.name === l.name).length > 1;
+      const same = many ? named.filter((x) => (l.birth || phones.length) && (!l.birth || x.birthDate === l.birth) && (!phones.length || [x.motherPhone, x.fatherPhone].some((p) => phones.includes(digits(p))))) : named;
+      const cur = same.length === 1 ? same[0] : undefined;
+      if (cur) {
+        // 채운 칸만 덮어쓴다. 반은 그룹·나이·반이 모두 있고 앱에 그 반이 있을 때만
+        const to = nf || (l.g && l.gr && l.no) ? c : undefined;
+        if (!to && (nf || l.g || l.gr || l.no)) kept.push(l.name);
+        upsertStudent({ ...cur, gender: gender ?? cur.gender, birthDate: l.birth ?? cur.birthDate, classId: to ? to.id : cur.classId, status: status ?? cur.status, motherPhone: l.mother || cur.motherPhone, fatherPhone: l.father || cur.fatherPhone, allergy: l.allergy || cur.allergy });
+        updated++;
+      } else {
+        if (named.length) dup.push(l.name);
+        if (!c) unassigned.push(l.name);
+        if (!phones.length) noPhone++;
+        upsertStudent({ name: l.name, gender, birthDate: l.birth, classId: c ? c.id : "", status: status ?? "등록", motherPhone: l.mother, fatherPhone: l.father, allergy: l.allergy, visitor: false });
+        added++;
+      }
     }
-    if (!ok) return toast("등록할 학생이 없습니다. 첫 칸에 학생 이름이 있는지 확인해 주세요.", "error");
-    toast(`${ok}명 등록${noPhone ? ` · ${noPhone}명은 부모 연락처가 없습니다` : ""}${unassigned.length ? ` · 그중 ${unassigned.length}명은 반 미배정(반 정보 없음): ${unassigned.slice(0, 3).join(", ")}${unassigned.length > 3 ? " 등" : ""} — 반 필터 '미배정'에서 확인 후 반을 지정해 주세요.` : ""}`);
+    const who = (list: string[]) => `${list.slice(0, 3).join(", ")}${list.length > 3 ? ` 외 ${list.length - 3}명` : ""}`;
+    toast([
+      `${added}명 새로 등록 · ${updated}명 기존 정보 덮어씀`,
+      dup.length && `같은 이름이 여러 명이라 새로 추가: ${who(dup)}`,
+      kept.length && `반을 찾지 못해 기존 반 유지: ${who(kept)}`,
+      badStatus.length && `상태 칸을 읽지 못함: ${who(badStatus)}`,
+      noPhone && `새 학생 ${noPhone}명은 부모 연락처가 없습니다`,
+      unassigned.length && `새 학생 ${unassigned.length}명은 반 미배정: ${who(unassigned)} — 반 필터 '미배정'에서 반을 지정해 주세요.`,
+    ].filter(Boolean).join(" · "));
     if (unassigned.length) { setClassId("none"); setStatus(""); }
   };
 
@@ -604,7 +633,7 @@ export function Students() {
             {canDeleteStudent && <Button variant="outline" size="s" className="btn-del" disabled={!sel.size} onClick={() => void removeSelected()}><Icon name="trash" size={14} />선택 학생 삭제</Button>}
             <Button variant="outline" size="s" onClick={exportCsv}><Icon name="download" size={14} />Excel 다운로드</Button>
             <Button variant="secondary" size="s" onClick={() => fileRef.current?.click()}>Excel/CSV 일괄 등록</Button>
-            <Button variant="outline" size="s" className="btn-line" onClick={() => download("학생_일괄등록_양식.csv", toCSV([["이름", "성별", "생년월일", "그룹", "나이", "반", "엄마 연락처", "아빠 연락처", "알레르기"], ["홍길동", "남", "2023-03-07", `${GROUPS[0]}부`, gradeShortName(GRADES[0]), 2, "010-0000-0000", "010-0000-0000", "우유, 땅콩"], ["김하늘", "여", "2022-11-21", `${GROUPS[GROUPS.length - 1]}부`, gradeShortName(GRADES[1] ?? GRADES[0]), 1, "010-0000-0000", "", ""]]))}><Icon name="download" size={14} />양식 받기</Button>
+            <Button variant="outline" size="s" className="btn-line" onClick={() => download("학생_일괄등록_양식.csv", toCSV([["이름", "성별", "생년월일", "그룹", "나이", "반", "엄마 연락처", "아빠 연락처", "알레르기", "상태"], ["홍길동", "남", "2023-03-07", `${GROUPS[0]}부`, gradeShortName(GRADES[0]), 2, "010-0000-0000", "010-0000-0000", "우유, 땅콩", ""], ["김하늘", "여", "2022-11-21", `${GROUPS[GROUPS.length - 1]}부`, gradeShortName(GRADES[1] ?? GRADES[0]), 1, "010-0000-0000", "", "", ""]]))}><Icon name="download" size={14} />양식 받기</Button>
             <Button size="s" onClick={() => setEdit("new")}><Icon name="plus" size={14} />학생 등록</Button>
             <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importCsv(f); e.target.value = ""; }} />
           </div>}
