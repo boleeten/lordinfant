@@ -31,7 +31,6 @@ function ComposeModal({ initial, onClose }: { initial: string[]; onClose: () => 
   const [pics, setPics] = useState<Pic[]>([]);
   const [links, setLinks] = useState<{ label: string; url: string }[]>([]);
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const add = (ids: string[]) => setTo((x) => [...new Set([...x, ...ids])]);
   const addPics = async (files: File[]) => {
@@ -55,11 +54,9 @@ function ComposeModal({ initial, onClose }: { initial: string[]; onClose: () => 
     const err = await sendMessage({ title, body, images: pics.map((p) => p.blob), links: clean, userIds: to });
     setBusy(false);
     if (err) return toast(err, "error");
-    toast(`${to.length}명에게 메세지를 보냈습니다.`);
-    setSent(`‘${title.trim()}’을(를) ${to.length}명에게 보냈습니다. 이어서 다음 메세지를 작성할 수 있습니다.`);
+    toast(`‘${title.trim()}’ 메세지를 ${to.length}명에게 보냈습니다.`);
     pics.forEach((p) => URL.revokeObjectURL(p.url));
-    setTitle(""); setBody(""); setPics([]); setLinks([]);
-    document.querySelector(".modal")?.scrollTo({ top: 0, behavior: "smooth" }); // 보냈다는 안내가 보이도록
+    onClose(); // 목록 맨 위에 방금 보낸 메세지가 보인다
   };
   const rest = teachers.filter((t) => !to.includes(t.id) && (!pickGroup || String(t.group) === pickGroup));
   return (
@@ -67,7 +64,6 @@ function ComposeModal({ initial, onClose }: { initial: string[]; onClose: () => 
       <Button variant="outline" onClick={onClose}>닫기</Button>
       <Button className="grow" disabled={busy || !title.trim() || !to.length} onClick={() => void send()}><Icon name="mail" size={16} />{busy ? "보내는 중…" : `${to.length}명에게 보내기`}</Button>
     </>}>
-      {sent && <Note icon="checkCircle">{sent}</Note>}
       <div className="field">
         <label>받는 사람 <span className="muted">({to.length}명)</span></label>
         <div className="row g6 wrap">
