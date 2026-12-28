@@ -75,3 +75,48 @@ export const periodText = (e: CalendarEvent) => (e.startDate === e.endDate ? day
 export const TIMES = Array.from({ length: 36 }, (_, i) => `${String(6 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
 /** 1시간 뒤. 밤 11시 30분을 넘으면 비운다 */
 export const hourLater = (t: string) => TIMES[TIMES.indexOf(t) + 2] ?? null;
+
+// ── 반복 ── 정한 날까지의 일정을 한꺼번에 만들고 seriesId 로 묶는다. 그래서 하나만 옮기거나 지울 수 있다.
+export type Repeat = "week" | "date" | "nth";
+const NTH = ["첫째", "둘째", "셋째", "넷째", "마지막"];
+const nthOf = (iso: string) => Math.ceil(ym(iso).d / 7);
+export const repeatLabel = (kind: Repeat, start: string) =>
+  kind === "week" ? `매주 ${WD[weekday(start)]}요일` : kind === "date" ? `매월 ${ym(start).d}일` : `매월 ${NTH[nthOf(start) - 1]} ${WD[weekday(start)]}요일`;
+
+const lastDay = (month: string) => addDays(`${addMonths(month, 1)}-01`, -1);
+/** 반복은 1년까지 */
+export const repeatMax = (start: string) => addDays(`${+start.slice(0, 4) + 1}${start.slice(4) === "-02-29" ? "-02-28" : start.slice(4)}`, -1);
+/** 처음 값: 그해 말. 남은 기간이 석 달이 안 되면 1년 */
+export const repeatDefault = (start: string) => {
+  const end = `${start.slice(0, 4)}-12-31`;
+  return diffDays(start, end) < 90 ? repeatMax(start) : end;
+};
+
+/** 반복되는 시작일 목록 (첫 날 포함) */
+export function repeatDates(kind: Repeat, start: string, until: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < 60; i++) {
+    let day: string;
+    if (kind === "week") day = addDays(start, i * 7);
+    else {
+      const month = addMonths(monthOf(start), i);
+      const end = lastDay(month);
+      if (kind === "date") {
+        // 31일처럼 없는 날은 그달 마지막 날로
+        const same = `${month}-${start.slice(8)}`;
+        day = same > end ? end : same;
+      } else {
+        const n = nthOf(start);
+        const first = addDays(`${month}-01`, (weekday(start) - weekday(`${month}-01`) + 7) % 7);
+        day = n < 5 ? addDays(first, (n - 1) * 7) : addDays(end, -((weekday(end) - weekday(start) + 7) % 7));
+      }
+    }
+    if (day > until) break;
+    out.push(day);
+  }
+  return out;
+}
+export const newSeriesId = (kind: Repeat, key: string) => `${kind}_${key}`;
+export const seriesText = (e: Pick<CalendarEvent, "seriesId">) => (!e.seriesId ? "" : e.seriesId.startsWith("week") ? "매주 반복" : "매월 반복");
+/** 같은 반복 중 이 일정과 그 뒤의 일정들 */
+export const seriesFrom = (d: Data, e: CalendarEvent) => (e.seriesId ? (d.events ?? []).filter((x) => x.seriesId === e.seriesId && x.startDate >= e.startDate) : [e]);

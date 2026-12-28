@@ -826,10 +826,11 @@ button.tc-box:disabled { opacity: .35; }
 .cal-wk .ev-row { padding: 8px 0; }
 .ev-home { display: flex; align-items: center; gap: 12px; padding: 14px 16px; color: inherit; }
 .ev-home-day { flex: none; width: 58px; font-weight: 700; color: var(--primary-text); white-space: nowrap; }
-.cal-quick { display: flex; gap: 8px; }
-.cal-quick input { flex: 1; min-width: 0; height: 52px; border: 0; outline: 0; border-radius: 14px; padding: 0 16px; font-size: 16px; background: #fff; box-shadow: inset 0 0 0 1px var(--border); color: var(--text); }
-.cal-quick input:focus { box-shadow: inset 0 0 0 1.5px var(--primary); }
-.cal-quick button { width: 52px; height: 52px; border-radius: 14px; background: var(--primary); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+/* 제목 칸 안에 + 버튼이 들어 있는 한 덩어리 */
+.cal-quick { display: flex; align-items: center; height: 56px; padding: 0 6px 0 18px; border-radius: 28px; background: #fff; box-shadow: inset 0 0 0 1px var(--border); }
+.cal-quick:focus-within { box-shadow: inset 0 0 0 1.5px var(--primary); }
+.cal-quick input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 16px; color: var(--text); }
+.cal-quick button { width: 44px; height: 44px; border-radius: 22px; background: var(--primary); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 /* PC 월 달력 */
 .cal-week { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 130px; border-left: 1px solid var(--border); }
 .cal-week:nth-child(2) { border-top: 1px solid var(--border); }
@@ -889,4 +890,8 @@ button.tc-box:disabled { opacity: .35; }
   .ev-line > svg { display: none; }
   .ev-line select { padding: 0 4px; }
   .ev-x { width: 32px; }
+  .ev-repeat { flex-wrap: wrap; }
+  .ev-repeat select { flex: 1 0 100%; }
 }
+.ev-ask { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: var(--canvas); }
+.ev-repeat > span { flex: none; }

@@ -529,6 +529,7 @@ create table if not exists infant.calendar_events (
   check (end_time is null or start_time is not null),
   check (start_date <> end_date or end_time is null or end_time > start_time)
 );
+alter table infant.calendar_events add column if not exists series_id text; -- 매주·매월 반복으로 함께 만든 일정끼리 같은 값
 create index if not exists calendar_events_date_idx on infant.calendar_events (start_date, end_date);
 alter table infant.calendar_events enable row level security;
 

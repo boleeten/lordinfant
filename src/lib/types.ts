@@ -195,6 +195,8 @@ export interface CalendarEvent {
   /** "HH:MM". 비어 있으면 하루 종일 */
   startTime: string | null;
   endTime: string | null;
+  /** 반복으로 함께 만든 일정끼리 같은 값. 앞부분이 반복 종류다 (lib/calendar.ts 의 seriesText) */
+  seriesId?: string | null;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;

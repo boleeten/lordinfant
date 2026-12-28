@@ -1,6 +1,6 @@
 // 교사 앱과 관리자 휴대폰 화면이 함께 쓰는 캘린더 조각
 import { useRef, type ReactNode } from "react";
-import { dayTitle, eventsOn, monthOf, monthWeeks, periodText, tagOf, timeText } from "../lib/calendar";
+import { dayTitle, eventsOn, monthOf, monthWeeks, periodText, seriesText, tagOf, timeText } from "../lib/calendar";
 import { todayISO, ym } from "../lib/date";
 import type { CalendarEvent, Data } from "../lib/types";
 import { Icon } from ".";
@@ -71,7 +71,7 @@ export function EventRow({ e, onOpen, hint }: { e: CalendarEvent; onOpen: () => 
       <i style={{ background: tagOf(e.category).fg }} />
       <span className="col g4 grow">
         <strong className="sb">{e.title}</strong>
-        <span className="t-xs muted">{e.startDate !== e.endDate ? `${periodText(e)} · ` : ""}{timeText(e)}{e.place ? ` · ${e.place}` : ""}</span>
+        <span className="t-xs muted">{e.startDate !== e.endDate ? `${periodText(e)} · ` : ""}{timeText(e)}{e.place ? ` · ${e.place}` : ""}{e.seriesId ? ` · ${seriesText(e)}` : ""}</span>
         {hint && <span className="t-xs sb c-primary">{hint}</span>}
       </span>
       <EventTag id={e.category} />
@@ -89,6 +89,7 @@ export function EventInfo({ e, children }: { e: CalendarEvent; children?: ReactN
       <div className="col g10">
         <span className="row g8"><Icon name="calendarPlain" size={18} />{periodText(e)}</span>
         <span className="row g8"><Icon name="clock" size={18} />{timeText(e)}</span>
+        {e.seriesId && <span className="row g8"><Icon name="repeat" size={18} />{seriesText(e)}</span>}
         {e.place && <span className="row g8"><Icon name="pin" size={18} />{e.place}</span>}
       </div>
       {e.memo && <p className="ev-memo"><Linkified text={e.memo} /></p>}

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { addDays, diffDays, newSeriesId, repeatDates, repeatLabel, seriesFrom, type Repeat } from "./calendar";
 import { classLong, classShort as deptClassShort, gradeName, gradesText, GRADES, GROUPS, LAST_GRADE, LOWER_GRADES } from "../config/dept";
 import { buildSeed, defaultSettings, TEMP_PASSWORD } from "./seed";
 import { flushWrites, remote, remoteEnabled, toast, type LiveChange } from "./remote";
@@ -1139,57 +1140,90 @@ export type EventInput = Pick<CalendarEvent, "title" | "category" | "place" | "m
 
 const eventError = (err: string) =>
   /calendar_events/.test(err) && /exist|schema cache|find the table/i.test(err)
-    ? "DB에 캘린더 표가 아직 없습니다. Supabase SQL Editor에서 안내된 SQL을 먼저 실행해 주세요."
+    ? "DB에 캘린더 표나 반복 칸이 아직 없습니다. Supabase SQL Editor에서 안내된 SQL을 먼저 실행해 주세요."
     : `일정을 저장하지 못했습니다. (${err})`;
 const eventWhen = (e: EventInput) => `${e.startDate}${e.endDate !== e.startDate ? ` ~ ${e.endDate}` : ""}${e.startTime ? ` ${e.startTime}` : ""}`;
 
-/** 일정을 등록하거나 고친다. 화면을 먼저 바꾸고, 저장에 실패하면 되돌린 뒤 오류 문구를 돌려준다 */
-export async function saveEvent(input: EventInput, id?: string): Promise<string | CalendarEvent> {
+/**
+ * 일정을 등록하거나 고친다. 화면을 먼저 바꾸고, 저장에 실패하면 되돌린 뒤 오류 문구를 돌려준다.
+ * repeat: 정한 날까지 반복 일정을 함께 만든다 / following: 같은 반복의 이후 일정도 함께 고친다
+ */
+export async function saveEvent(input: EventInput, id?: string, opt: { repeat?: { kind: Repeat; until: string }; following?: boolean } = {}): Promise<string | CalendarEvent> {
   const title = input.title.trim();
   if (!title) return "제목을 입력해 주세요.";
   if (input.endDate < input.startDate) return "종료일이 시작일보다 빠릅니다.";
   if (input.startDate === input.endDate && input.startTime && input.endTime && input.endTime <= input.startTime) return "종료 시간이 시작 시간보다 빠릅니다.";
   const before = (data.events ?? []).find((e) => e.id === id);
   if (id && !before) return "이미 삭제된 일정입니다.";
+  const newId = () => `ev_${Date.now().toString(36)}${uid()}`;
   const ev: CalendarEvent = {
     ...input,
     title,
     place: input.place?.trim() || null,
     memo: input.memo?.trim() || null,
     endTime: input.startTime ? input.endTime : null,
-    id: id ?? `ev_${Date.now().toString(36)}${uid()}`,
+    id: id ?? newId(),
+    seriesId: before?.seriesId ?? null,
     createdBy: before ? before.createdBy : userId,
     createdAt: before?.createdAt ?? now(),
     updatedAt: now(),
   };
-  return putEvent(ev, before);
+  const span = diffDays(ev.startDate, ev.endDate);
+  if (opt.repeat && !ev.seriesId) {
+    const { kind, until } = opt.repeat;
+    const days = repeatDates(kind, ev.startDate, until);
+    if (days.length < 2) return "반복 종료일까지 반복할 날이 없습니다. 종료일을 더 뒤로 골라 주세요.";
+    if (diffDays(days[0], days[1]) <= span) return "일정 기간이 반복 간격보다 깁니다.";
+    ev.seriesId = newSeriesId(kind, uid());
+    const rest = days.slice(1).map((day) => ({ ...ev, id: newId(), startDate: day, endDate: addDays(day, span), createdBy: userId, createdAt: now() }));
+    return putEvents([ev, ...rest], ` · ${repeatLabel(kind, ev.startDate)} ${days.length}번`);
+  }
+  if (opt.following && before) {
+    const move = diffDays(before.startDate, ev.startDate);
+    const { category, place, memo, startTime, endTime, updatedAt } = ev;
+    const rest = seriesFrom(data, before).filter((e) => e.id !== ev.id).map((e) => {
+      const startDate = addDays(e.startDate, move);
+      return { ...e, title, category, place, memo, startTime, endTime, updatedAt, startDate, endDate: addDays(startDate, span) };
+    });
+    return putEvents([ev, ...rest], ` · 이후 반복 ${rest.length}개 포함`);
+  }
+  return putEvents([ev]);
 }
 
-async function putEvent(ev: CalendarEvent, before?: CalendarEvent): Promise<string | CalendarEvent> {
-  const without = () => (data.events ?? []).filter((e) => e.id !== ev.id);
-  data.events = [...without(), ev];
+/** 여러 일정을 한 번에 저장한다 (전부 저장되거나 전부 안 된다). 첫 일정을 돌려준다 */
+async function putEvents(list: CalendarEvent[], note = ""): Promise<string | CalendarEvent> {
+  const ids = new Set(list.map((e) => e.id));
+  const before = (data.events ?? []).filter((e) => ids.has(e.id));
+  const without = () => (data.events ?? []).filter((e) => !ids.has(e.id));
+  data.events = [...without(), ...list];
   emit();
-  const err = await remote.upsertMany("calendar_events", [ev]);
+  const err = await remote.upsertMany("calendar_events", list);
   if (err) {
-    data.events = before ? [...without(), before] : without();
+    data.events = [...without(), ...before];
     emit();
     return eventError(err);
   }
-  audit(before ? "일정 수정" : "일정 등록", ev.title, before ? `${before.title} · ${eventWhen(before)}` : "-", eventWhen(ev));
+  const ev = list[0];
+  const old = before.find((e) => e.id === ev.id);
+  audit(old ? "일정 수정" : "일정 등록", ev.title, old ? `${old.title} · ${eventWhen(old)}` : "-", eventWhen(ev) + note);
   emit();
   return ev;
 }
 
 /** 되돌리기: 옮기거나 지우기 전의 일정으로 다시 저장한다 */
-export const restoreEvent = (ev: CalendarEvent) => putEvent(ev, (data.events ?? []).find((e) => e.id === ev.id));
+export const restoreEvents = (list: CalendarEvent[]) => putEvents(list, list.length > 1 ? ` · 외 ${list.length - 1}개` : "");
 
-export async function deleteEvent(id: string): Promise<string | null> {
-  const ev = (data.events ?? []).find((e) => e.id === id);
-  if (!ev) return "이미 삭제된 일정입니다.";
-  const err = await remote.removeNow("calendar_events", { id });
-  if (err) return `일정을 지우지 못했습니다. (${err})`;
-  data.events = (data.events ?? []).filter((e) => e.id !== id);
-  audit("일정 삭제", ev.title, eventWhen(ev), "삭제");
+/** 일정을 지운다. 실제로 지운 줄 수가 다르면 최신 목록을 다시 받는다 */
+export async function deleteEvents(list: CalendarEvent[]): Promise<string | null> {
+  const r = await remote.removeIn("calendar_events", list.map((e) => e.id));
+  if (typeof r === "string") return `일정을 지우지 못했습니다. (${r})`;
+  if (r === 0) {
+    void refreshEvents();
+    return "삭제 권한이 없거나 이미 삭제되었습니다.";
+  }
+  const ids = new Set(list.map((e) => e.id));
+  data.events = (data.events ?? []).filter((e) => !ids.has(e.id));
+  audit("일정 삭제", list[0].title, eventWhen(list[0]), list.length > 1 ? `삭제 · 이후 반복 ${list.length - 1}개 포함` : "삭제");
   emit();
   return null;
 }
