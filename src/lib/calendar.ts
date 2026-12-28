@@ -120,3 +120,6 @@ export const newSeriesId = (kind: Repeat, key: string) => `${kind}_${key}`;
 export const seriesText = (e: Pick<CalendarEvent, "seriesId">) => (!e.seriesId ? "" : e.seriesId.startsWith("week") ? "매주 반복" : "매월 반복");
 /** 같은 반복 중 이 일정과 그 뒤의 일정들 */
 export const seriesFrom = (d: Data, e: CalendarEvent) => (e.seriesId ? (d.events ?? []).filter((x) => x.seriesId === e.seriesId && x.startDate >= e.startDate) : [e]);
+
+/** 그 달에 걸친 일정 모두 (날짜순) */
+export const monthEvents = (d: Data, month: string) => eventsBetween(d, `${month}-01`, addDays(`${addMonths(month, 1)}-01`, -1));

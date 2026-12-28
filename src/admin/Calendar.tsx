@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { addDays, addMonths, DEFAULT_TAG, dayTitle, diffDays, EVENT_MEMO_MAX, EVENT_TAGS, EVENT_TITLE_MAX, eventsBetween, eventsOn, firstPick, hourLater, layoutWeek, monthOf, monthTitle, monthWeeks, periodText, repeatDates, repeatDefault, repeatLabel, repeatMax, seriesFrom, seriesText, tagOf, timeText, type Repeat } from "../lib/calendar";
+import { addDays, addMonths, DEFAULT_TAG, dayTitle, diffDays, EVENT_MEMO_MAX, EVENT_TAGS, EVENT_TITLE_MAX, eventsBetween, eventsOn, firstPick, hourLater, layoutWeek, monthEvents, monthOf, monthTitle, monthWeeks, periodText, repeatDates, repeatDefault, repeatLabel, repeatMax, seriesFrom, seriesText, tagOf, timeText, type Repeat } from "../lib/calendar";
 import { todayISO, ym } from "../lib/date";
 import { toast } from "../lib/remote";
 import { deleteEvents, pushEvent, refreshEvents, restoreEvents, saveEvent, useData, useMe, type EventInput } from "../lib/store";
 import { isStaffOnly, type CalendarEvent } from "../lib/types";
 import { Button, Icon, Modal, Sheet, Switch, useEscape } from "../ui";
-import { EventInfo, EventRow, MonthDots, PeriodNav } from "../ui/CalendarParts";
+import { EventInfo, EventRow, MonthDots, MonthList, PeriodNav } from "../ui/CalendarParts";
 import { DatePick, ListPick, TimePick } from "../ui/Pickers";
 import { Page } from "./AdminApp";
 
@@ -60,6 +60,7 @@ export function Calendar() {
     if (typeof r === "string") return toast(r, "error");
     setUndo({ text: `'${before.title}' 일정을 ${periodText(r)}로 바꿨습니다.`, evs: [before] });
   };
+  const listed = monthEvents(d, month).length;
   const viewing = d.events?.find((e) => e.id === view);
 
   return (
@@ -76,6 +77,12 @@ export function Calendar() {
             {canEdit && <Button onClick={(e) => setEdit({ init: blank(monthOf(today) === month ? today : `${month}-01`), at: e.currentTarget.getBoundingClientRect() })}><Icon name="plus" size={16} />일정 추가</Button>}
           </div>
           <MonthGrid month={month} canEdit={canEdit} editing={edit} onCreate={(from, to, at) => setEdit({ init: blank(from, to), at })} onOpen={openEvent} onMore={setDayList} onChange={change} />
+          {listed > 0 && (
+            <div className="col g10 cal-below">
+              <h2 className="t-base b">{+month.slice(5)}월 일정 <span className="muted">{listed}개</span></h2>
+              <MonthList d={d} month={month} onOpen={openEvent} />
+            </div>
+          )}
         </section>
       ) : (
         <div className="col g16 cal-mobile">

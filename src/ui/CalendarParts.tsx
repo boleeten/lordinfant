@@ -1,6 +1,6 @@
 // 교사 앱과 관리자 휴대폰 화면이 함께 쓰는 캘린더 조각
 import { useRef, type ReactNode } from "react";
-import { dayTitle, eventsOn, monthOf, monthWeeks, periodText, seriesText, tagOf, timeText } from "../lib/calendar";
+import { dayTitle, eventsOn, monthEvents, monthOf, monthWeeks, periodText, seriesText, tagOf, timeText } from "../lib/calendar";
 import { todayISO, ym } from "../lib/date";
 import type { CalendarEvent, Data } from "../lib/types";
 import { Icon } from ".";
@@ -76,6 +76,30 @@ export function EventRow({ e, onOpen, hint }: { e: CalendarEvent; onOpen: () => 
       </span>
       <EventTag id={e.category} />
     </button>
+  );
+}
+
+/** 한 달 일정 전체 목록. 지난 일정은 흐리게 보인다 */
+export function MonthList({ d, month, onOpen }: { d: Data; month: string; onOpen: (e: CalendarEvent, at: DOMRect) => void }) {
+  const list = monthEvents(d, month);
+  const today = todayISO();
+  return (
+    <div className="card list">
+      {list.length === 0 && <p className="muted" style={{ textAlign: "center", padding: 16 }}>{+month.slice(5)}월에 등록된 일정이 없습니다.</p>}
+      {list.map((e) => {
+        const now = e.startDate <= today && e.endDate >= today;
+        return (
+          <button key={e.id} type="button" className={`ev-home ${e.endDate < today ? "past" : ""}`} onClick={(x) => onOpen(e, x.currentTarget.getBoundingClientRect())}>
+            <span className="ev-home-day">{now ? "오늘" : dayTitle(e.startDate).replace(monthOf(e.startDate) === month ? /^\d+월 / : / \(.\)$/, "")}</span>
+            <span className="col g2 grow" style={{ minWidth: 0 }}>
+              <strong className="sb ellipsis">{e.title}</strong>
+              <span className="t-xs muted ellipsis">{e.startDate !== e.endDate ? `${dayTitle(e.endDate)}까지 · ` : ""}{timeText(e)}{e.place ? ` · ${e.place}` : ""}</span>
+            </span>
+            <EventTag id={e.category} />
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
