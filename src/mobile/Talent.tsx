@@ -31,7 +31,7 @@ export function TalentHead({ sundays, first, fresh }: { sundays: string[]; first
           {fresh && <th className="tc-h">축복<span className="t-xs muted">{fmtMD(dt)}</span></th>}
         </Fragment>
       ))}
-      {fresh ? <><th className="tc-h tc-sep">축복<span className="t-xs muted">점수</span></th><th className="tc-h tc-sep">암송<span className="t-xs muted">2점</span></th></> : (
+      {fresh ? <><th className="tc-h tc-sep">축복<span className="t-xs muted">월 합계</span></th><th className="tc-h tc-sep">암송<span className="t-xs muted">2점</span></th></> : (
         <>
           {Array.from({ length: TALENT.prayer.max }, (_, i) => <th key={`p${i}`} className={`tc-h ${i === 0 ? "tc-sep" : ""}`}>축복{i + 1}</th>)}
           {Array.from({ length: TALENT.verse.max }, (_, i) => <th key={`v${i}`} className={`tc-h ${i === 0 ? "tc-sep" : ""}`}>암송{i + 1}</th>)}
@@ -86,7 +86,7 @@ export function TalentCells({ student, month, sundays, first }: { student: Stude
           </Fragment>
         );
       })}
-      {fresh ? <><td className="tc tc-sep num" title={`이번 달 ${monthTimes}회`}>{monthTimes ? prayerPoints(monthTimes) : <span className="muted">-</span>}</td>{box("verse", 0)}</> : (
+      {fresh ? <><td className="tc tc-sep num">{monthTimes ? <span className="tc-sum"><strong className="sb">{prayerPoints(monthTimes)}점</strong><small className="muted">{monthTimes}회</small></span> : <span className="muted">-</span>}</td>{box("verse", 0)}</> : (
         <>
           {Array.from({ length: TALENT.prayer.max }, (_, i) => box("prayer", i))}
           {Array.from({ length: TALENT.verse.max }, (_, i) => box("verse", i))}
@@ -236,7 +236,7 @@ export function TalentGrid({ students, year, months, onOpen, totals, showClass }
   );
 }
 function TalentMonthHead({ sundays, fresh }: { sundays: string[]; fresh: boolean }) {
-  return <><TalentHead sundays={sundays} first fresh={fresh} /><th className="tc-h tc-sep">{fresh ? "점수" : "코인"}</th></>;
+  return <><TalentHead sundays={sundays} first fresh={fresh} /><th className="tc-h tc-sep">{fresh ? <>월<span className="t-xs muted">점수</span></> : "코인"}</th></>;
 }
 function TalentMonthCells({ student, month, sundays, coins }: { student: Student; month: string; sundays: string[]; coins: number }) {
   return <><TalentCells student={student} month={month} sundays={sundays} first /><td className="tc tc-sep num sb">{coins || <span className="muted">-</span>}</td></>;

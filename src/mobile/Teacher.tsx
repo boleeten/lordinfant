@@ -113,7 +113,7 @@ export function TeacherHome() {
           <span className="icon-btn soft"><Icon name="coin" /></span>
           <div className="col g2 grow">
             <strong className="t-base sb">달란트</strong>
-            <span className="t-xs muted">패밀리타임·축복기도문·말씀 암송 체크, 학생별 코인 보기</span>
+            <span className="t-xs muted">패밀리타임·축복기도문·말씀 암송 체크, 학생별 달란트 보기</span>
           </div>
           <Icon name="right" size={16} />
         </Link>

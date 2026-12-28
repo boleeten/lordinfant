@@ -1,10 +1,10 @@
 // 관리자: 달란트 현황 (영아부 전용). 기획: docs/달란트-기획안.md
 import { useMemo, useState } from "react";
-import { currentSunday, todayISO } from "../lib/date";
+import { currentSunday } from "../lib/date";
 import { toast } from "../lib/remote";
 import { attendingStudents, download, homeroomName, toCSV } from "../lib/stats";
 import { classLabel, classShort, halfReset, useMe, resetTalentHalf, undoTalentReset, useData } from "../lib/store";
-import { RULE_TEXT, talentOf, talentYear } from "../lib/talents";
+import { isNewRule, prayerPoints, RULE_TEXT, talentOf, talentYear } from "../lib/talents";
 import type { Student } from "../lib/types";
 import { Button, Icon, Modal, Seg } from "../ui";
 import { TalentGrid } from "../mobile/Talent";
@@ -16,7 +16,7 @@ const MONTHS = Array.from({ length: 12 }, (_, i) => i);
 
 export function Talents() {
   const d = useData();
-  const thisYear = +todayISO().slice(0, 4);
+  const thisYear = +currentSunday().slice(0, 4); // 새해 첫 주일 전(1월 1~2일 등)에는 지난해를 보여 준다
   const years = useMemo(() => {
     const ys = new Set<number>([thisYear]);
     for (const t of d.talents ?? []) ys.add(+t.date.slice(0, 4));
@@ -38,12 +38,16 @@ export function Talents() {
     .map((s) => ({ s, t: talentOf(map, s.id), c: classOf(d, s) }))
     .sort((a, b) => (sort === "name" ? a.s.classId.localeCompare(b.s.classId) || a.s.name.localeCompare(b.s.name, "ko") : (b.t[sort] as number) - (a.t[sort] as number) || a.s.name.localeCompare(b.s.name, "ko")));
 
+  const fresh = isNewRule(year);
+  const unit = fresh ? "점수" : "코인";
+  const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+
   const exportCsv = () =>
     download(
       `달란트_현황_${year}년.csv`,
       toCSV([
-        ["반", "이름", "담임", ...MONTHS.map((m) => `${m + 1}월`), "상반기", "하반기", "전체", "리셋", "지금 달란트", "출석 횟수", "암송 횟수", "기도문 횟수", "패밀리타임 횟수"],
-        ...rows.map(({ s, t, c }) => [c ? classShort(c) : "", s.name, homeroomName(d, s.classId), ...t.months, t.first, t.second, t.total, t.spent, t.balance, t.attend.reduce((a, b) => a + b, 0), t.verse.reduce((a, b) => a + b, 0), t.prayer.reduce((a, b) => a + b, 0), t.family.reduce((a, b) => a + b, 0)]),
+        ["반", "이름", "담임", ...MONTHS.map((m) => `${m + 1}월`), "상반기", "하반기", "전체", "리셋", "지금 달란트", "출석 횟수", "암송 횟수", "기도문 횟수", "패밀리타임 횟수", ...(fresh ? ["기도문 점수"] : [])],
+        ...rows.map(({ s, t, c }) => [c ? classShort(c) : "", s.name, homeroomName(d, s.classId), ...t.months, t.first, t.second, t.total, t.spent, t.balance, t.attend.reduce((a, b) => a + b, 0), t.verse.reduce((a, b) => a + b, 0), t.prayer.reduce((a, b) => a + b, 0), t.family.reduce((a, b) => a + b, 0), ...(fresh ? [sum(t.prayer.map(prayerPoints))] : [])]),
       ]),
     );
 
@@ -52,7 +56,7 @@ export function Talents() {
   );
 
   return (
-    <Page title="달란트 현황" sub={RULE_TEXT(year)}>
+    <Page title="달란트 현황" sub={`${year}년 달란트`}>
       <section className="panel">
         <div className="row between wrap g8">
           <div className="filters">
@@ -66,7 +70,8 @@ export function Talents() {
             <Button variant="outline" onClick={exportCsv}><Icon name="download" size={16} />Excel 다운로드</Button>
           </div>
         </div>
-        <span className="t-xs muted">상반기·하반기·전체는 모은 코인만 셉니다(시상 기준). "지금" 달란트는 상반기·하반기 리셋을 하면 0이 됩니다. 칸을 누르면 바로 체크됩니다.</span>
+        <p className="t-sm">{RULE_TEXT(year)}</p>
+        <span className="t-xs muted">상반기·하반기·전체는 모은 {unit}만 셉니다(시상 기준). "지금" 달란트는 상반기·하반기 리셋을 하면 0이 됩니다. 칸을 누르면 바로 체크됩니다.</span>
         {view === "month" && (
           <div className="tablewrap year-wrap" ref={(el) => { if (el && !el.dataset.scrolled) { el.dataset.scrolled = "1"; el.scrollLeft = el.scrollWidth; } }}>
             <TalentGrid students={rows.map((r) => r.s)} year={year} months={Array.from({ length: year === thisYear ? +currentSunday().slice(5, 7) : 12 }, (_, i) => i + 1)} totals showClass />
@@ -86,6 +91,7 @@ export function Talents() {
                 <Th k="total">전체</Th>
                 <Th k="spent">리셋</Th>
                 <Th k="balance">지금</Th>
+                {fresh && ["출석", "패밀리", "축복", "암송"].map((x) => <th key={x} className="mon">{x}<br />횟수</th>)}
               </tr>
             </thead>
             <tbody>
@@ -103,6 +109,7 @@ export function Talents() {
                     <td className="mon num sum">{t.total}</td>
                     <td className="mon num c-error">{t.spent ? `-${t.spent}` : "-"}</td>
                     <td className="mon num sum c-primary">{t.balance}</td>
+                    {fresh && [t.attend, t.family, t.prayer, t.verse].map((x, i) => <td key={i} className="mon num">{sum(x) || <span className="muted">-</span>}</td>)}
                   </tr>
                 );
               })}
@@ -120,7 +127,7 @@ export function Talents() {
 /** 상반기·하반기 리셋: 관리자만, 부 전체 학생을 한 번에 0으로 (시상용 합계는 남는다). 잘못 눌렀으면 리셋 취소 */
 function BulkReset({ year, onClose }: { year: number; onClose: () => void }) {
   const d = useData();
-  const [half, setHalf] = useState<"1" | "2">(+currentSunday().slice(5, 7) <= 6 && year === +todayISO().slice(0, 4) ? "1" : "2");
+  const [half, setHalf] = useState<"1" | "2">(+currentSunday().slice(5, 7) <= 6 && year === +currentSunday().slice(0, 4) ? "1" : "2");
   const h = +half as 1 | 2;
   const name = h === 1 ? "상반기" : "하반기";
   const all = d.students;
@@ -146,7 +153,7 @@ function BulkReset({ year, onClose }: { year: number; onClose: () => void }) {
       <div className="col g12">
         <Seg value={half} options={[["1", "상반기 리셋"], ["2", "하반기 리셋"]] as const} onChange={setHalf} />
         <p className="t-sm">전체 학생의 {year}년 {name} 달란트를 0으로 만듭니다. 상반기·하반기·전체(시상 기준) 합계는 그대로 남고, "지금" 달란트만 0이 됩니다.</p>
-        {done > 0 && <p className="t-sm c-primary">이미 {done}명이 {name} 리셋되어 있습니다. 다시 누르면 그 뒤에 모은 코인만 더 리셋합니다.</p>}
+        {done > 0 && <p className="t-sm c-primary">이미 {done}명이 {name} 리셋되어 있습니다. 다시 누르면 그 뒤에 모은 달란트만 더 리셋합니다.</p>}
       </div>
     </Modal>
   );
