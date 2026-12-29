@@ -23,7 +23,9 @@ create table if not exists infant.profiles (
   active boolean not null default true,
   must_change_password boolean not null default true,
   push_allowed boolean not null default false,
-  admin_scope text
+  admin_scope text,
+  birth_date text check (birth_date is null or birth_date ~ '^\d{4}-\d{2}-\d{2}$'), -- 교사 생년월일. 음력 2월 30일도 있어 글자로 저장
+  birth_lunar boolean not null default false -- true면 음력
 );
 
 create table if not exists infant.classes (
@@ -202,6 +204,7 @@ begin
   if not is_admin() then
     new.login_id := old.login_id; new.name := old.name; new."group" := old."group";
     new.title := old.title; new.active := old.active; new.admin_scope := old.admin_scope;
+    new.birth_date := old.birth_date; new.birth_lunar := old.birth_lunar;
   end if;
   return new;
 end $$;

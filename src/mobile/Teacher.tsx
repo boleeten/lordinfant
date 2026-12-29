@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { addWeeks, currentSunday, todayISO, fmtBirth, fmtDateTimeKo, fmtDot, fmtKo, fmtMD, fmtStamp, sundaysOfMonth, ym } from "../lib/date";
 import { enablePush, pushPermission, sendTestNotification } from "../lib/push";
 import { toast } from "../lib/remote";
-import { classSummary, consecutiveAbsences, monthBirthdays, newFriendsReady, NEW_FRIEND_WEEKS, groupTeachers, personRate, pctText, roster, teacherDuty, teacherSummary, yearSundays } from "../lib/stats";
+import { classSummary, consecutiveAbsences, monthBirthdays, monthTeacherBirthdays, newFriendsReady, NEW_FRIEND_WEEKS, groupTeachers, personRate, pctText, roster, teacherDuty, teacherSummary, yearSundays } from "../lib/stats";
 import { classLabel, logout, markAllRead, markRead, setPushAllowed, setStudentInfo, setStudentPhoto, type StudentInfo, useData, useMe } from "../lib/store";
 import type { Gender, Student } from "../lib/types";
 import { Allergy, Avatar, Badge, Button, Icon, MarkDot, Note, Progress, Sheet } from "../ui";
@@ -59,6 +59,35 @@ function Hero({ tone, date, dates, onDate, sum, unit, cta, to }: { tone: "teache
         <Link to={isCur ? to : `${to}?date=${date}`} className="btn secondary l block">{cta}</Link>
       </div>
     </section>
+  );
+}
+
+/** 교사 홈: 이번 달 생일인 교사 (음력 생일은 올해 양력 날짜로). 나이가 드러나지 않게 태어난 해는 보이지 않는다 */
+function TeacherBirthdays() {
+  const d = useData();
+  const today = todayISO();
+  const month = +today.slice(5, 7);
+  const list = monthTeacherBirthdays(d, today);
+  return (
+    <>
+      <div className="row between">
+        <h2 className="t-base b">이번 달 교사 생일</h2>
+        <strong className="c-primary">{list.length}명</strong>
+      </div>
+      <div className="card pad col g16">
+        {list.length === 0 && <p className="muted" style={{ textAlign: "center" }}>{month}월에 생일인 교사가 없습니다.</p>}
+        {list.map(({ u, day, isToday, note }) => (
+          <div key={u.id} className="row g12">
+            <Avatar name={u.name} />
+            <div className="col g2 grow">
+              <strong className="t-base sb">{u.name}</strong>
+              <span className="t-xs muted">{month}월 {day}일{note && ` · ${note}`}</span>
+            </div>
+            {isToday && <Badge tone="error">오늘</Badge>}
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -124,6 +153,7 @@ function StaffHome() {
           })}
         </div>
       </>}
+      <TeacherBirthdays />
       <MonthEvents base="/t" />
     </div>
   );
@@ -220,6 +250,7 @@ export function TeacherHome() {
             </Link>
           ))}
         </div>
+        <TeacherBirthdays />
         <MonthEvents base="/t" />
       </div>
       <MessagePopup base="/t" />
@@ -263,6 +294,7 @@ export function HeadHome() {
             </div>
           ))}
         </div>
+        <TeacherBirthdays />
         <MonthEvents base="/h" />
       </div>
       <MessagePopup base="/h" />

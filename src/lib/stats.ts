@@ -1,4 +1,4 @@
-import { currentSunday, sundaysOfYear } from "./date";
+import { currentSunday, isBirthday, sundaysOfYear } from "./date";
 import { classLong, classShort } from "../config/dept";
 import { attendsClass, isEnrolled, type ClassRoom, type Data, type Mark, type Student, type User } from "./types";
 
@@ -170,6 +170,20 @@ export function monthBirthdays(list: Student[], m: number, today: string): { s: 
     .filter((s) => s.birthDate?.slice(5, 7) === mm)
     .map((s) => ({ s, day: +s.birthDate!.slice(8, 10), isToday: s.birthDate!.slice(5) === today.slice(5) }))
     .sort((a, b) => a.day - b.day || a.s.name.localeCompare(b.s.name, "ko"));
+}
+
+/** 이번 달(today가 든 달)에 생일인 교사를 날짜순으로. 음력 생일은 올해 양력 날짜로 바꿔 본다. */
+export function monthTeacherBirthdays(d: Data, today: string): { u: User; day: number; isToday: boolean; note: string }[] {
+  const month = today.slice(0, 7);
+  const last = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 0)).getUTCDate();
+  const days = Array.from({ length: last }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
+  return d.users
+    .filter((u) => u.active && u.roles.length > 0 && u.birthDate)
+    .flatMap((u) => {
+      const iso = days.find((x) => isBirthday(u.birthDate!, !!u.birthLunar, x));
+      return iso ? [{ u, day: +iso.slice(8), isToday: iso === today, note: u.birthLunar ? `음력 ${+u.birthDate!.slice(5, 7)}월 ${+u.birthDate!.slice(8)}일` : "" }] : [];
+    })
+    .sort((a, b) => a.day - b.day || a.u.name.localeCompare(b.u.name, "ko"));
 }
 
 /** 새친구반에서 몇 주 연속 출석하면 반 배정 대상이 되는지 */

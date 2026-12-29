@@ -106,3 +106,46 @@ export function parseBirth(raw: string | null | undefined): string | null {
 
 /** 2015-03-07 → 2015.03.07 */
 export const fmtBirth = (iso?: string | null) => (iso ? iso.replaceAll("-", ".") : "");
+
+// ───────── 음력 (한국 음력, 브라우저 내장 달력 사용) ─────────
+const lunarFmt = new Intl.DateTimeFormat("en-u-ca-dangi", { timeZone: "UTC", month: "numeric", day: "numeric" });
+
+/** 양력 날짜의 음력 월·일. 윤달이면 leap */
+export function lunarOf(iso: string): { m: number; d: number; leap: boolean } {
+  const parts = lunarFmt.formatToParts(parse(iso));
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return { m: parseInt(get("month"), 10), d: parseInt(get("day"), 10), leap: /\D/.test(get("month")) };
+}
+
+const addDays = (iso: string, n: number) => toISO(new Date(parse(iso).getTime() + n * DAY));
+
+/** 양력 iso 날이 이 생년월일의 생일인지. 음력은 평달로 보고, 30일이 없는 달이면 그달 마지막 날(29일)로 본다. */
+export function isBirthday(birth: string, lunar: boolean, iso: string): boolean {
+  // 2월 29일생은 윤년이 아니면 2월 28일로 본다
+  if (!lunar) return birth.slice(5) === iso.slice(5) || (birth.slice(5) === "02-29" && iso.slice(5) === "02-28" && addDays(iso, 1).slice(5) === "03-01");
+  const { m, d } = ym(birth);
+  const l = lunarOf(iso);
+  if (l.leap || l.m !== m) return false;
+  return l.d === d || (d === 30 && l.d === 29 && lunarOf(addDays(iso, 1)).d === 1);
+}
+
+/** from(포함)부터 다가오는 생일의 양력 날짜 */
+export function nextBirthday(birth: string, lunar: boolean, from = todayISO()): string | null {
+  for (let i = 0; i < 400; i++) {
+    const iso = addDays(from, i);
+    if (isBirthday(birth, lunar, iso)) return iso;
+  }
+  return null;
+}
+
+/** 교사 생년월일 입력값(1980.3.7, 19800307 등)을 YYYY-MM-DD로. 음력은 매달 30일까지 받는다. 못 읽으면 null */
+export function parseTeacherBirth(raw: string, lunar: boolean): string | null {
+  const v = raw.trim();
+  const p = v.match(/^(\d{4})(\d{2})(\d{2})$/) ?? v.match(/^(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D*$/);
+  if (!p) return null;
+  const [y, m, d] = [+p[1], +p[2], +p[3]];
+  const max = lunar ? 30 : new Date(Date.UTC(y, m, 0)).getUTCDate();
+  if (y < 1920 || m < 1 || m > 12 || d < 1 || d > max) return null;
+  const iso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  return iso > todayISO() ? null : iso;
+}

@@ -4,9 +4,9 @@ import { lastPastorReply, threadText } from "../lib/notes";
 import { Children, Fragment, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
-import { currentSunday, todayISO, fmtBirth, parseBirth, fmtDot, fmtMD, fmtRelDay, fmtStamp, fmtTime12 } from "../lib/date";
+import { currentSunday, todayISO, fmtBirth, parseBirth, fmtDot, fmtMD, fmtRelDay, fmtStamp, fmtTime12, nextBirthday, parseTeacherBirth } from "../lib/date";
 import { toast } from "../lib/remote";
-import { activeStudents, monthBirthdays, newFriendsReady, NEW_FRIEND_WEEKS, classSummary, consecutiveAbsences, download, groupTeachers, homeroomName, parseCSV, pctText, personRate, roster, studentsSummary, teacherDuty, teacherSummary, toCSV, yearSundays, type Summary } from "../lib/stats";
+import { activeStudents, monthBirthdays, monthTeacherBirthdays, newFriendsReady, NEW_FRIEND_WEEKS, classSummary, consecutiveAbsences, download, groupTeachers, homeroomName, parseCSV, pctText, personRate, roster, studentsSummary, teacherDuty, teacherSummary, toCSV, yearSundays, type Summary } from "../lib/stats";
 import { deleteStudent, deleteStudents, graduateStudents, statusForClass, longClassId, longGroupOf, longLabel, accountClasses, accountRecords, addClass, assignmentViolations, otherClass, canDeleteAccounts, deleteAccount, deleteClass, canManageAccount, getData, canResetPassword, classByName, classCount, classDefaultName, CLASS_NAME_MAX, renameClass, classLabel, classShort, moveStudents, resetPassword, sendStudentReminders, setAssignment, setUserActive, upsertStudent, upsertUser, useData, useMe } from "../lib/store";
 import { attendsClass, isStaffOnly, type ClassRoom, type Data, type Gender, type Role, type Student, type StudentStatus, type User } from "../lib/types";
 import { Allergy, Avatar, Badge, Button, Icon, MarkDot, Modal, Note, PhotoAvatar, Progress, Seg } from "../ui";
@@ -152,7 +152,7 @@ function SelectBox({ value, onChange, children, label }: { value: string; onChan
 export { SelectBox };
 
 // ───────── A01 통합 대시보드 ─────────
-/** 대시보드: 이번 달 생일 (등록·장결자 학생) */
+/** 대시보드: 이번 달 생일 (등록·장결자 학생과 교사, 날짜순) */
 function BirthdayPanel() {
   const d = useData();
   const today = todayISO();
@@ -161,18 +161,33 @@ function BirthdayPanel() {
   const myClassIds = new Set(d.classes.filter((c) => myGroups.includes(c.group)).map((c) => c.id));
   const all = myGroups.length === GROUPS.length;
   const list = monthBirthdays(d.students.filter((s) => (attendsClass(s.status) || s.status === "장결자") && (all || myClassIds.has(s.classId))), m, today);
+  const teachers = monthTeacherBirthdays(d, today).filter(({ u }) => all || !u.group || myGroups.includes(u.group));
+  const items = [...teachers.map((t) => ({ t, s: null, day: t.day, isToday: t.isToday })), ...list.map((x) => ({ t: null, ...x }))].sort((a, b) => a.day - b.day);
   const [detail, setDetail] = useState<Student | null>(null);
   return (
     <section className="panel">
       <div className="row between">
-        <h2>이번 달 생일 <span className="muted sb t-base">{m}월 · {list.length}명</span></h2>
+        <h2>이번 달 생일 <span className="muted sb t-base" style={{ display: "inline-block" }}>{m}월 · 학생 {list.length}명 · 교사 {teachers.length}명</span></h2>
         <Link to="/admin/students?birth=this" className="btn outline s">학생 관리에서 보기</Link>
       </div>
-      {list.length === 0 ? (
-        <p className="muted">이번 달 생일인 학생이 없습니다.</p>
+      {items.length === 0 ? (
+        <p className="muted">이번 달 생일인 학생·교사가 없습니다.</p>
       ) : (
         <div className="bday-wrap"><div className="bday-grid">
-          {list.map(({ s, day, isToday }) => {
+          {items.map(({ t, s, day, isToday }) => {
+            if (!s)
+              return (
+                <div key={t.u.id} className={`bday-item static ${isToday ? "today" : ""}`}>
+                  <span className="bday-day num">{m}.{day}</span>
+                  <Avatar name={t.u.name} size={32} />
+                  <span className="col g2 grow" style={{ minWidth: 0 }}>
+                    <strong className="sb ellipsis">{t.u.name}</strong>
+                    <span className="t-xs muted ellipsis">{t.note || teacherDuty(d, t.u, false)}</span>
+                  </span>
+                  <Badge tone="info">교사</Badge>
+                  {isToday && <Badge tone="error">오늘</Badge>}
+                </div>
+              );
             const c = classOf(d, s);
             return (
               <button key={s.id} type="button" className={`bday-item ${isToday ? "today" : ""}`} onClick={() => setDetail(s)}>
@@ -876,14 +891,19 @@ function TeacherForm({ user, onClose, onTemp }: { user: User | null; onClose: ()
   const [loginId, setLoginId] = useState(user?.loginId ?? "");
   const [group, setGroup] = useState(String(user?.group ?? 1));
   const [head, setHead] = useState(user?.roles.includes("head") ?? false);
+  const [birth, setBirth] = useState(fmtBirth(user?.birthDate));
+  const [lunar, setLunar] = useState(!!user?.birthLunar);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const birthDate = parseTeacherBirth(birth, lunar);
+  const next = birthDate && nextBirthday(birthDate, lunar);
   const save = async () => {
+    if (birth.trim() && !birthDate) return setErr("생년월일을 1980.03.07처럼 적어 주세요.");
     if (!name.trim() || !/^[a-z0-9_]{4,20}$/.test(loginId)) return setErr("이름과 아이디(영문 소문자·숫자·밑줄 4~20자)를 확인해 주세요.");
     const keep = (user?.roles ?? []).filter((r) => r !== "teacher" && r !== "head");
     const roles: Role[] = [...keep, ...(head ? (["head"] as Role[]) : (["teacher"] as Role[]))];
     setBusy(true);
-    const r = await upsertUser({ id: user?.id, name: name.trim(), loginId, group: Number(group) as 1 | 2, roles });
+    const r = await upsertUser({ id: user?.id, name: name.trim(), loginId, group: Number(group) as 1 | 2, roles, birthDate, birthLunar: !!birthDate && lunar });
     setBusy(false);
     if (typeof r === "string") return setErr(r);
     toast(user ? "교사 정보를 수정했습니다." : "교사를 등록했습니다.");
@@ -898,6 +918,13 @@ function TeacherForm({ user, onClose, onTemp }: { user: User | null; onClose: ()
         <div className="field"><label>소속</label><SelectBox label="소속" value={group} onChange={setGroup}>{GROUPS.map((x) => <option key={x} value={x}>{x}부</option>)}</SelectBox></div>
         <div className="field"><label>구분</label><SelectBox label="구분" value={head ? "head" : "teacher"} onChange={(v) => setHead(v === "head")}><option value="teacher">교사</option><option value="head">부장교사</option></SelectBox></div>
       </div>
+      <div className="field"><label>생년월일</label>
+        <div className="row g8">
+          <div className="input m" style={{ flex: "1 1 0", width: 0, minWidth: 0 }}><input style={{ minWidth: 0 }} value={birth} onChange={(e) => setBirth(e.target.value)} inputMode="decimal" placeholder="1980.03.07" aria-label="생년월일" /></div>
+          <Seg value={lunar ? "lunar" : "solar"} options={[["solar", "양력"], ["lunar", "음력"]] as const} onChange={(v) => setLunar(v === "lunar")} />
+        </div>
+        {next && <span className="t-xs muted">다음 생일: {+next.slice(0, 4)}년 {+next.slice(5, 7)}월 {+next.slice(8)}일{lunar ? " (양력으로 바꾼 날짜)" : ""}</span>}
+      </div>
       {!user && <Note>등록하면 임시 비밀번호가 발급되고, 첫 로그인 때 비밀번호를 변경해야 합니다. 담당 반은 그룹·반 관리에서 배정합니다.</Note>}
       {err && <p className="c-error t-xs sb" role="alert">{err}</p>}
     </Modal>
@@ -906,13 +933,13 @@ function TeacherForm({ user, onClose, onTemp }: { user: User | null; onClose: ()
 
 
 // ───────── 교사 일괄 등록 (CSV) ─────────
-type TeacherRow = { line: number; name: string; loginId: string; group: 1 | 2 | null; head: boolean; classId: string | null; kind: "담임" | "보조"; error: string | null };
+type TeacherRow = { line: number; name: string; loginId: string; group: 1 | 2 | null; head: boolean; classId: string | null; kind: "담임" | "보조"; birthDate: string | null; birthLunar: boolean; error: string | null };
 const TEACHER_TEMPLATE = [
-  ["이름", "아이디", "소속", "구분", "담당 반", "담당 구분"],
+  ["이름", "아이디", "소속", "구분", "담당 반", "담당 구분", "생년월일", "양력/음력"],
   // 담당 반은 '4세 1반'처럼 적는다. '4-1'만 적으면 Excel이 날짜(4월 1일)로 바꿔 버린다.
-  ["홍길동", "hong_gd01", "1부", "교사", deptClassShort(GRADES[0], 1), "담임"],
-  ["김보조", "kim_bj02", "1부", "교사", deptClassShort(GRADES[1] ?? GRADES[0], 1), "보조"],
-  ["박부장", "park_bj03", "1부", "부장교사", "", ""],
+  ["홍길동", "hong_gd01", "1부", "교사", deptClassShort(GRADES[0], 1), "담임", "1985.03.07", "양력"],
+  ["김보조", "kim_bj02", "1부", "교사", deptClassShort(GRADES[1] ?? GRADES[0], 1), "보조", "1978.11.21", "음력"],
+  ["박부장", "park_bj03", "1부", "부장교사", "", "", "", ""],
 ];
 
 function parseTeacherRows(d: Data, lines: string[][]): TeacherRow[] {
@@ -922,7 +949,9 @@ function parseTeacherRows(d: Data, lines: string[][]): TeacherRow[] {
   return lines
     .map((cols, i) => ({ cols: cols.map((c) => (c ?? "").trim()), line: i + 2 }))
     .filter(({ cols }) => cols.some(Boolean))
-    .map(({ cols: [name, id, g, role, cls, kindText], line }) => {
+    .map(({ cols: [name, id, g, role, cls, kindText, birthText, lunarText], line }) => {
+      const birthLunar = /음/.test(lunarText ?? "");
+      const birthDate = parseTeacherBirth(birthText ?? "", birthLunar);
       const loginId = (id ?? "").toLowerCase();
       const gn = Number(String(g ?? "").replace(/[^0-9]/g, ""));
       const group = gn === 1 || gn === 2 ? gn : null;
@@ -938,6 +967,7 @@ function parseTeacherRows(d: Data, lines: string[][]): TeacherRow[] {
       else if (seenIds.has(loginId)) error = "파일 안에서 아이디가 중복됩니다";
       else if (d.users.some((u) => u.loginId === loginId)) error = "이미 사용 중인 아이디입니다";
       else if (!group) error = "소속은 1부 또는 2부로 적어 주세요";
+      else if (birthText && !birthDate) error = "생년월일은 1980.03.07처럼 적어 주세요";
       else if (cls && !head) {
         // "4세 1반"이면 소속 부의 반, "2부 4세 1반"처럼 부를 적으면 그 부의 반
         const gm = (cls ?? "").match(/([12])\s*부/);
@@ -953,7 +983,7 @@ function parseTeacherRows(d: Data, lines: string[][]): TeacherRow[] {
         }
       }
       seenIds.add(loginId);
-      return { line, name: name ?? "", loginId, group, head, classId, kind, error };
+      return { line, name: name ?? "", loginId, group, head, classId, kind, birthDate, birthLunar: !!birthDate && birthLunar, error };
     });
 }
 
@@ -968,7 +998,7 @@ function TeacherImportModal({ rows, onClose }: { rows: TeacherRow[]; onClose: ()
     const created: { name: string; loginId: string; pw: string }[] = [];
     const failed: { name: string; reason: string }[] = [];
     for (const r of ok) {
-      const res = await upsertUser({ name: r.name, loginId: r.loginId, group: r.group, roles: [r.head ? "head" : "teacher"] });
+      const res = await upsertUser({ name: r.name, loginId: r.loginId, group: r.group, roles: [r.head ? "head" : "teacher"], birthDate: r.birthDate, birthLunar: r.birthLunar });
       if (typeof res === "string" || !res) failed.push({ name: r.name, reason: typeof res === "string" ? res : "알 수 없는 오류" });
       else {
         created.push({ name: r.name, loginId: r.loginId, pw: res.tempPassword });
@@ -1004,7 +1034,7 @@ function TeacherImportModal({ rows, onClose }: { rows: TeacherRow[]; onClose: ()
       <div className="row g8"><Badge tone="success">등록 가능 {ok.length}명</Badge>{rows.length - ok.length > 0 && <Badge tone="error">확인 필요 {rows.length - ok.length}명 (등록 안 함)</Badge>}</div>
       <div className="tablewrap" style={{ maxHeight: 360, overflow: "auto" }}>
         <table className="tbl">
-          <thead><tr><th>줄</th><th>이름</th><th>아이디</th><th>소속</th><th>구분</th><th>담당 반</th><th>확인</th></tr></thead>
+          <thead><tr><th>줄</th><th>이름</th><th>아이디</th><th>소속</th><th>구분</th><th>담당 반</th><th>생년월일</th><th>확인</th></tr></thead>
           <tbody>
             {rows.map((r) => {
               const c = r.classId ? d.classes.find((x) => x.id === r.classId) : undefined;
@@ -1016,6 +1046,7 @@ function TeacherImportModal({ rows, onClose }: { rows: TeacherRow[]; onClose: ()
                   <td>{r.group ? `${r.group}부` : "-"}</td>
                   <td>{r.head ? "부장교사" : "교사"}</td>
                   <td>{c ? `${classShort(c)} ${r.kind}` : "-"}</td>
+                  <td className="num">{r.birthDate ? `${fmtBirth(r.birthDate)}${r.birthLunar ? " 음력" : ""}` : "-"}</td>
                   <td>{r.error ? <span className="t-xs c-error">{r.error}</span> : <Badge tone="success">OK</Badge>}</td>
                 </tr>
               );
@@ -1123,11 +1154,11 @@ export function Teachers() {
         </div>
         <div className="tablewrap">
           <table className="tbl">
-            <thead><tr><th>교사</th><th>아이디</th><th>소속</th><th>담당 반</th><th>역할</th><th>계정</th><th>관리</th></tr></thead>
+            <thead><tr><th>교사 · 생년월일</th><th>아이디</th><th>소속</th><th>담당 반</th><th>역할</th><th>계정</th><th>관리</th></tr></thead>
             <tbody>
               {list.map((u) => (
                 <tr key={u.id}>
-                  <td><span className="row g8"><Avatar name={u.name} size={28} /><strong className="sb">{u.name}</strong></span></td>
+                  <td><span className="row g8"><Avatar name={u.name} size={28} /><span className="col g2"><strong className="sb">{u.name}</strong>{u.birthDate && <span className="t-xs muted num">{fmtBirth(u.birthDate)} {u.birthLunar ? "음력" : "양력"}</span>}</span></span></td>
                   <td className="muted">{u.loginId}</td>
                   <td>{u.group}부</td>
                   <td>{u.roles.includes("head") && !d.assignments.some((a) => a.userId === u.id) ? "-" : teacherDuty(d, u, false).replace(/^부장교사 · /, "")}</td>

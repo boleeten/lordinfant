@@ -9,7 +9,7 @@ import { KIND_LABEL, periodCount, periodOf, PRAYER_WEEK_MAX, ruleOf, talentOf, t
 import { formatPhone, PARENT_REQUIRED } from "./phone";
 import { attendsClass, type MessageLink, type TeacherMessage, type AppNotification, type AssignKind, type ClassRoom, type CalendarEvent, type Data, type Mark, type Note, type NoteComment, type Role, type Student, type StudentStatus, type Talent, type User } from "./types";
 
-const DATA_KEY = "infant-demo-v5";
+const DATA_KEY = "infant-demo-v6";
 const SESSION_KEY = "infant-session";
 
 let data: Data = load();
@@ -906,7 +906,8 @@ export async function upsertUser(u: Partial<User> & { name: string; loginId: str
     const r = await remote.adminUsers<{ user: Record<string, unknown>; tempPassword: string }>({ action: "create", loginId: u.loginId, name: u.name, group: u.group, roles: u.roles });
     if (typeof r === "string") return r;
     const p = r.user;
-    data.users.push({ id: String(p.id), loginId: String(p.login_id), name: String(p.name), roles: p.roles as Role[], group: (p.group as 1 | 2 | null) ?? null, password: "", active: true, mustChangePassword: true, pushAllowed: false });
+    data.users.push({ id: String(p.id), loginId: String(p.login_id), name: String(p.name), roles: p.roles as Role[], group: (p.group as 1 | 2 | null) ?? null, password: "", active: true, mustChangePassword: true, pushAllowed: false, birthDate: u.birthDate ?? null, birthLunar: !!u.birthLunar });
+    if (u.birthDate) remote.update("profiles", { id: String(p.id) }, { birthDate: u.birthDate, birthLunar: !!u.birthLunar });
     audit("계정 등록", `${u.name} (${u.loginId})`, "-", "임시 비밀번호 발급");
     emit();
     return { tempPassword: r.tempPassword };
