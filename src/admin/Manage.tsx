@@ -175,6 +175,7 @@ function BirthdayPanel() {
       ) : (
         <div className="bday-wrap"><div className="bday-grid">
           {items.map(({ t, s, day, isToday }) => {
+            const isTeacher = !!t && (t.u.roles.includes("teacher") || t.u.roles.includes("head"));
             if (!s)
               return (
                 <div key={t.u.id} className={`bday-item static ${isToday ? "today" : ""}`}>
@@ -182,9 +183,9 @@ function BirthdayPanel() {
                   <Avatar name={t.u.name} size={32} />
                   <span className="col g2 grow" style={{ minWidth: 0 }}>
                     <strong className="sb ellipsis">{t.u.name}</strong>
-                    <span className="t-xs muted ellipsis">{t.note || teacherDuty(d, t.u, false)}</span>
+                    <span className="t-xs muted ellipsis">{t.note || (isTeacher ? teacherDuty(d, t.u, false) : t.u.title || "관리자")}</span>
                   </span>
-                  <Badge tone="info">교사</Badge>
+                  <Badge tone="info">{isTeacher ? "교사" : "관리자"}</Badge>
                   {isToday && <Badge tone="error">오늘</Badge>}
                 </div>
               );
@@ -886,6 +887,42 @@ export function TempPasswordModal({ loginId, password, onClose }: { loginId: str
   );
 }
 
+/** 생년월일 입력 칸 (양력·음력). 다음 생일의 양력 날짜를 보여 준다 */
+function BirthField({ birth, lunar, setBirth, setLunar }: { birth: string; lunar: boolean; setBirth: (v: string) => void; setLunar: (v: boolean) => void }) {
+  const date = parseTeacherBirth(birth, lunar);
+  const next = date && nextBirthday(date, lunar);
+  return (
+    <div className="field"><label>생년월일</label>
+      <div className="row g8">
+        <div className="input m" style={{ flex: "1 1 0", width: 0, minWidth: 0 }}><input style={{ minWidth: 0 }} value={birth} onChange={(e) => setBirth(e.target.value)} inputMode="decimal" placeholder="1980.03.07" aria-label="생년월일" /></div>
+        <Seg value={lunar ? "lunar" : "solar"} options={[["solar", "양력"], ["lunar", "음력"]] as const} onChange={(v) => setLunar(v === "lunar")} />
+      </div>
+      {next && <span className="t-xs muted">다음 생일: {+next.slice(0, 4)}년 {+next.slice(5, 7)}월 {+next.slice(8)}일{lunar ? " (양력으로 바꾼 날짜)" : ""}</span>}
+    </div>
+  );
+}
+
+/** 교사 목록에 없는 관리자 계정의 생년월일만 고치는 창 */
+export function BirthModal({ user, onClose }: { user: User; onClose: () => void }) {
+  const [birth, setBirth] = useState(fmtBirth(user.birthDate));
+  const [lunar, setLunar] = useState(!!user.birthLunar);
+  const [err, setErr] = useState("");
+  const save = async () => {
+    const birthDate = parseTeacherBirth(birth, lunar);
+    if (birth.trim() && !birthDate) return setErr("생년월일을 1980.03.07처럼 적어 주세요.");
+    const r = await upsertUser({ id: user.id, name: user.name, loginId: user.loginId, group: user.group, roles: user.roles, birthDate, birthLunar: !!birthDate && lunar });
+    if (typeof r === "string") return setErr(r);
+    toast(birthDate ? "생년월일을 저장했습니다." : "생년월일을 지웠습니다.");
+    onClose();
+  };
+  return (
+    <Modal title={`${user.name} 생년월일`} onClose={onClose} footer={<><Button variant="outline" onClick={onClose}>취소</Button><Button onClick={save}>저장</Button></>}>
+      <BirthField birth={birth} lunar={lunar} setBirth={setBirth} setLunar={setLunar} />
+      {err && <p className="c-error t-xs sb" role="alert">{err}</p>}
+    </Modal>
+  );
+}
+
 function TeacherForm({ user, onClose, onTemp }: { user: User | null; onClose: () => void; onTemp: (id: string, pw: string) => void }) {
   const [name, setName] = useState(user?.name ?? "");
   const [loginId, setLoginId] = useState(user?.loginId ?? "");
@@ -896,7 +933,6 @@ function TeacherForm({ user, onClose, onTemp }: { user: User | null; onClose: ()
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const birthDate = parseTeacherBirth(birth, lunar);
-  const next = birthDate && nextBirthday(birthDate, lunar);
   const save = async () => {
     if (birth.trim() && !birthDate) return setErr("생년월일을 1980.03.07처럼 적어 주세요.");
     if (!name.trim() || !/^[a-z0-9_]{4,20}$/.test(loginId)) return setErr("이름과 아이디(영문 소문자·숫자·밑줄 4~20자)를 확인해 주세요.");
@@ -918,13 +954,7 @@ function TeacherForm({ user, onClose, onTemp }: { user: User | null; onClose: ()
         <div className="field"><label>소속</label><SelectBox label="소속" value={group} onChange={setGroup}>{GROUPS.map((x) => <option key={x} value={x}>{x}부</option>)}</SelectBox></div>
         <div className="field"><label>구분</label><SelectBox label="구분" value={head ? "head" : "teacher"} onChange={(v) => setHead(v === "head")}><option value="teacher">교사</option><option value="head">부장교사</option></SelectBox></div>
       </div>
-      <div className="field"><label>생년월일</label>
-        <div className="row g8">
-          <div className="input m" style={{ flex: "1 1 0", width: 0, minWidth: 0 }}><input style={{ minWidth: 0 }} value={birth} onChange={(e) => setBirth(e.target.value)} inputMode="decimal" placeholder="1980.03.07" aria-label="생년월일" /></div>
-          <Seg value={lunar ? "lunar" : "solar"} options={[["solar", "양력"], ["lunar", "음력"]] as const} onChange={(v) => setLunar(v === "lunar")} />
-        </div>
-        {next && <span className="t-xs muted">다음 생일: {+next.slice(0, 4)}년 {+next.slice(5, 7)}월 {+next.slice(8)}일{lunar ? " (양력으로 바꾼 날짜)" : ""}</span>}
-      </div>
+      <BirthField birth={birth} lunar={lunar} setBirth={setBirth} setLunar={setLunar} />
       {!user && <Note>등록하면 임시 비밀번호가 발급되고, 첫 로그인 때 비밀번호를 변경해야 합니다. 담당 반은 그룹·반 관리에서 배정합니다.</Note>}
       {err && <p className="c-error t-xs sb" role="alert">{err}</p>}
     </Modal>

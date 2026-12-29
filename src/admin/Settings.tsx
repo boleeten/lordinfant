@@ -9,7 +9,7 @@ import { isStaffOnly, visibleTo } from "../lib/types";
 import type { Data, Mark, Role, User } from "../lib/types";
 import { Avatar, Badge, Button, Icon, Modal, Note, Pager, Switch } from "../ui";
 import { Page, useAdminDate } from "./AdminApp";
-import { classOf, Kpi, SelectBox, TempPasswordModal } from "./Manage";
+import { BirthModal, classOf, Kpi, SelectBox, TempPasswordModal } from "./Manage";
 import { authorLabel, lastPastorReply, threadText } from "../lib/notes";
 
 const markText = (m: Mark | undefined) => (m === "P" ? "출석" : m === "A" ? "결석" : "미확인");
@@ -329,6 +329,9 @@ export function Accounts() {
   const me = useMe()!;
   const [temp, setTemp] = useState<{ id: string; pw: string } | null>(null);
   const [adding, setAdding] = useState(false);
+  const [birthOf, setBirthOf] = useState<User | null>(null);
+  // 최고 관리자 계정의 정보는 본인이나 계정 총괄만 고칠 수 있다 (DB 규칙과 같게)
+  const birthButton = (u: User) => (u.id === me.id || canManageAccount(me, u)) && <Button variant="outline" size="s" onClick={() => setBirthOf(u)}>생년월일</Button>;
   const [pick, setPick] = useState("");
   const [scope, setScope] = useState<Scope>("admin");
   const supers = d.users.filter(visibleTo(me)).filter((u) => u.roles.includes("super")).sort((a, b) => Number(b.roles.includes("owner")) - Number(a.roles.includes("owner")));
@@ -361,18 +364,19 @@ export function Accounts() {
             <tbody>
               {supers.map((u) => (
                 <tr key={u.id}>
-                  <td><span className="row g8"><Avatar name={u.name} size={28} /><strong className="sb">{u.name}</strong>{u.id === me.id && <Badge tone="info">나</Badge>}</span></td>
+                  <td><span className="row g8"><Avatar name={u.name} size={28} /><span className="col g2"><strong className="sb">{u.name}</strong>{u.birthDate && <span className="t-xs muted num">{fmtBirth(u.birthDate)} {u.birthLunar ? "음력" : "양력"}</span>}</span>{u.id === me.id && <Badge tone="info">나</Badge>}</span></td>
                   <td>{u.title ?? "-"}</td><td className="muted">{u.loginId}</td>
                   <td><span className="row g6">{u.roles.includes("owner") && <Badge tone="warning">계정 총괄</Badge>}<Badge tone="warning">최고 관리자</Badge>{u.roles.includes("head") && <Badge tone="info">부장교사</Badge>}</span></td>
                   <td><Badge tone={u.active ? "success" : "neutral"}>{u.active ? "활성" : "비활성"}</Badge></td>
-                  <td>
+                  <td><span className="row g6">
+                    {birthButton(u)}
                     {u.roles.includes("owner") ? <span className="muted t-xs">초기화 불가</span> : u.id === me.id ? <span className="muted t-xs">내 정보에서 변경</span> : (
                       <span className="row g6">
                         <Button variant="danger" size="s" disabled={!canResetPassword(me, u)} onClick={() => doReset(u)}>비밀번호 초기화</Button>
                         {canManageAccount(me, u) && <Button variant="outline" size="s" onClick={() => { const e = setUserActive(u.id, !u.active); if (e) toast(e, "error"); }}>{u.active ? "비활성화" : "활성화"}</Button>}
                       </span>
                     )}
-                  </td>
+                  </span></td>
                 </tr>
               ))}
             </tbody>
@@ -388,10 +392,11 @@ export function Accounts() {
             <tbody>
               {admins.map((u) => (
                 <tr key={u.id}>
-                  <td><span className="row g8"><Avatar name={u.name} size={28} /><strong className="sb">{u.name}</strong></span></td>
+                  <td><span className="row g8"><Avatar name={u.name} size={28} /><span className="col g2"><strong className="sb">{u.name}</strong>{u.birthDate && <span className="t-xs muted num">{fmtBirth(u.birthDate)} {u.birthLunar ? "음력" : "양력"}</span>}</span></span></td>
                   <td className="muted">{u.loginId}</td><td>{SCOPES[isStaffOnly(u) ? "staff" : "admin"]}</td>
                   <td><Badge tone={u.active ? "success" : "neutral"}>{u.active ? "활성" : "비활성"}</Badge></td>
                   <td><span className="row g6">
+                    {birthButton(u)}
                     <Button variant="danger" size="s" disabled={!canResetPassword(me, u)} onClick={() => doReset(u)}>비밀번호 초기화</Button>
                     <Button variant="outline" size="s" disabled={!canManageAccount(me, u)} onClick={() => { const e = setUserActive(u.id, !u.active); if (e) toast(e, "error"); }}>{u.active ? "비활성화" : "활성화"}</Button>
                     {/* 일반 관리자 권한만 있는 계정은 해제하면 들어갈 화면이 없으므로 비활성화만 쓴다 */}
@@ -419,6 +424,7 @@ export function Accounts() {
         </div>
         <Pager page={hCur} total={history.length} size={HISTORY_SIZE} onChange={setHPage} />
       </section>
+      {birthOf && <BirthModal user={birthOf} onClose={() => setBirthOf(null)} />}
       {adding && (
         <Modal title="일반 관리자 등록" onClose={() => setAdding(false)} footer={<><Button variant="outline" onClick={() => setAdding(false)}>취소</Button><Button disabled={!pick} onClick={() => { const u = d.users.find((x) => x.id === pick)!; setRoles(u, [...u.roles.filter((r) => r !== "staff"), scope]); toast(`${u.name}을(를) 일반 관리자로 등록했습니다.`); setAdding(false); }}>등록</Button></>}>
           <div className="field"><label>대상 계정</label>
