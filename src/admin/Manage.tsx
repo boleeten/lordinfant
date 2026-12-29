@@ -902,27 +902,6 @@ function BirthField({ birth, lunar, setBirth, setLunar }: { birth: string; lunar
   );
 }
 
-/** 교사 목록에 없는 관리자 계정의 생년월일만 고치는 창 */
-export function BirthModal({ user, onClose }: { user: User; onClose: () => void }) {
-  const [birth, setBirth] = useState(fmtBirth(user.birthDate));
-  const [lunar, setLunar] = useState(!!user.birthLunar);
-  const [err, setErr] = useState("");
-  const save = async () => {
-    const birthDate = parseTeacherBirth(birth, lunar);
-    if (birth.trim() && !birthDate) return setErr("생년월일을 1980.03.07처럼 적어 주세요.");
-    const r = await upsertUser({ id: user.id, name: user.name, loginId: user.loginId, group: user.group, roles: user.roles, birthDate, birthLunar: !!birthDate && lunar });
-    if (typeof r === "string") return setErr(r);
-    toast(birthDate ? "생년월일을 저장했습니다." : "생년월일을 지웠습니다.");
-    onClose();
-  };
-  return (
-    <Modal title={`${user.name} 생년월일`} onClose={onClose} footer={<><Button variant="outline" onClick={onClose}>취소</Button><Button onClick={save}>저장</Button></>}>
-      <BirthField birth={birth} lunar={lunar} setBirth={setBirth} setLunar={setLunar} />
-      {err && <p className="c-error t-xs sb" role="alert">{err}</p>}
-    </Modal>
-  );
-}
-
 function TeacherForm({ user, onClose, onTemp }: { user: User | null; onClose: () => void; onTemp: (id: string, pw: string) => void }) {
   const [name, setName] = useState(user?.name ?? "");
   const [loginId, setLoginId] = useState(user?.loginId ?? "");
