@@ -4,7 +4,7 @@ import { addWeeks, currentSunday, todayISO, fmtBirth, fmtDateTimeKo, fmtDot, fmt
 import { enablePush, pushPermission, sendTestNotification } from "../lib/push";
 import { toast } from "../lib/remote";
 import { classSummary, consecutiveAbsences, monthBirthdays, monthTeacherBirthdays, newFriendsReady, NEW_FRIEND_WEEKS, groupTeachers, personRate, pctText, roster, teacherDuty, teacherSummary, yearSundays } from "../lib/stats";
-import { classLabel, logout, markAllRead, markRead, setPushAllowed, setStudentInfo, setStudentPhoto, type StudentInfo, useData, useMe } from "../lib/store";
+import { classLabel, logout, markAllRead, markRead, setMyPhoto, setPushAllowed, setStudentInfo, setStudentPhoto, type StudentInfo, useData, useMe } from "../lib/store";
 import type { Gender, Student } from "../lib/types";
 import { Allergy, Avatar, Badge, Button, Icon, MarkDot, Note, Progress, Sheet } from "../ui";
 import { PhotoCropper, photoKB } from "../ui/PhotoCropper";
@@ -78,7 +78,7 @@ function TeacherBirthdays() {
         {list.length === 0 && <p className="muted" style={{ textAlign: "center" }}>{month}월에 생일인 교사가 없습니다.</p>}
         {list.map(({ u, day, isToday, note }) => (
           <div key={u.id} className="row g12">
-            <Avatar name={u.name} />
+            <Avatar name={u.name} photo={u.photo} />
             <div className="col g2 grow">
               <strong className="t-base sb">{u.name}</strong>
               <span className="t-xs muted">{month}월 {day}일{note && ` · ${note}`}</span>
@@ -588,6 +588,33 @@ export function StudentDetail() {
   );
 }
 
+/** 내 정보: 내 얼굴 사진 등록·변경·삭제 */
+function MyPhotoButtons() {
+  const u = useMe()!;
+  const file = useRef<HTMLInputElement>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const save = (photo: string | null) => {
+    const err = setMyPhoto(photo);
+    toast(err ?? (photo ? "사진을 저장했습니다." : "사진을 삭제했습니다."), err ? "error" : "info");
+  };
+  return (
+    <>
+      <div className="row g8">
+        <Button variant="outline" size="s" onClick={() => file.current?.click()}><Icon name="camera" size={14} />{u.photo ? "사진 변경" : "사진 등록"}</Button>
+        {u.photo && <Button variant="outline" size="s" onClick={() => window.confirm("등록된 사진을 삭제할까요?") && save(null)}>삭제</Button>}
+      </div>
+      <input ref={file} type="file" accept="image/*" hidden aria-label="내 사진 선택" onChange={(e) => {
+        const f = e.target.files?.[0];
+        e.target.value = "";
+        if (!f) return;
+        if (!f.type.startsWith("image/")) return toast("사진 파일만 등록할 수 있습니다.", "error");
+        setCropFile(f);
+      }} />
+      {cropFile && <PhotoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(photo) => { save(photo); setCropFile(null); }} />}
+    </>
+  );
+}
+
 export function MyInfo({ base }: { base: "/t" | "/h" }) {
   const d = useData();
   const u = useMe()!;
@@ -613,10 +640,11 @@ export function MyInfo({ base }: { base: "/t" | "/h" }) {
       <AppBar title="내 정보" />
       <div className="mbody">
         <div className="card pad row g16">
-          <Avatar name={u.name} size={64} />
+          <Avatar name={u.name} photo={u.photo} size={64} />
           <div className="col g6">
             <strong className="t-lg b">{u.name}</strong>
             <span className="t-xs muted">아이디 {u.loginId}</span>
+            <MyPhotoButtons />
             <div className="row g6 wrap">
               {base === "/t" ? <ClassPicker /> : <Badge tone="info">{u.group}부 부장교사</Badge>}
               {u.roles.includes("super") && <Badge tone="warning">최고 관리자</Badge>}

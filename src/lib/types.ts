@@ -25,6 +25,8 @@ export interface User {
   adminScope?: string;
   birthDate?: string | null; // 교사 생년월일 YYYY-MM-DD (birthLunar면 음력 날짜)
   birthLunar?: boolean;
+  /** 본인이 등록한 얼굴 사진 (192×192로 줄인 data URL) */
+  photo?: string;
 }
 
 export interface ClassRoom {

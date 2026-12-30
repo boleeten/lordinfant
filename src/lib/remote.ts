@@ -65,6 +65,9 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString()
 /** 학생 사진(data URL, 한 명당 최대 24KB)은 첫 화면에서 빼고, 화면이 뜬 뒤 따로 받는다 */
 const STUDENT_COLUMNS = "id,name,gender,birth_date,class_id,status,mother_phone,father_phone,allergy,visitor";
 
+/** 교사 사진도 첫 화면에서 빼고 따로 받는다 */
+const PROFILE_COLUMNS = "id,login_id,name,roles,group,title,active,must_change_password,push_allowed,admin_scope,birth_date,birth_lunar";
+
 /** 본인이 로그인했을 때만 목록에 보이는 계정(운영·개발용). 다른 계정에는 사용자 목록·배정에서 빠진다. */
 const HIDDEN_LOGIN_IDS = ["boleeten"];
 function hideFor(all: Data, userId: string): Data {
@@ -82,7 +85,7 @@ const fetchEvents = async () =>
 async function loadAll(): Promise<Data> {
   // 표 15개를 한 번에 동시에 요청한다 (예전에는 메세지 표 3개를 나머지가 끝난 뒤에 따로 받았다)
   const [profiles, classes, assignments, students, sMarks, tMarks, sessions, notes, notifications, notifLogs, audits, settings, messages, receipts, comments, talents, events] = await Promise.all([
-    fetchAll<User>("profiles"),
+    fetchAll<User>("profiles", { columns: PROFILE_COLUMNS }),
     fetchAll<Data["classes"][number]>("classes"),
     fetchAll<Data["assignments"][number]>("teacher_assignments"),
     fetchAll<Data["students"][number]>("students", { columns: STUDENT_COLUMNS }),
@@ -218,11 +221,11 @@ export const remote = {
       return `데이터를 불러오지 못했습니다. ${(e as Error).message}`;
     }
   },
-  /** 학생 사진만 따로 받는다 (첫 화면이 뜬 뒤에 호출) */
-  async studentPhotos(): Promise<Record<string, string>> {
+  /** 학생·교사 사진만 따로 받는다 (첫 화면이 뜬 뒤에 호출). 받지 못하면 빈 값 */
+  async photos(table: "students" | "profiles"): Promise<Record<string, string>> {
     if (!sb) return {};
     try {
-      const rows = await fetchAll<{ id: string; photo: string | null }>("students", { columns: "id,photo" });
+      const rows = await fetchAll<{ id: string; photo: string | null }>(table, { columns: "id,photo" });
       return Object.fromEntries(rows.filter((r) => r.photo).map((r) => [r.id, r.photo!]));
     } catch {
       return {};

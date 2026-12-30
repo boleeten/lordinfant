@@ -133,16 +133,19 @@ export async function login(loginId: string, password: string): Promise<string |
   return null;
 }
 
-/** 학생 사진은 첫 화면이 뜬 뒤 받아서 채운다 (그동안은 이름 첫 글자 아바타) */
+/** 학생·교사 사진은 첫 화면이 뜬 뒤 받아서 채운다 (그동안은 이름 첫 글자 아바타) */
 async function loadPhotosLater() {
   await new Promise((r) => setTimeout(r, 0));
-  const photos = await remote.studentPhotos();
+  const [photos, userPhotos] = await Promise.all([remote.photos("students"), remote.photos("profiles")]);
   let changed = false;
   for (const s of data.students) {
     // 그사이 사용자가 사진을 바꾸거나 지운 학생('photo' 칸이 이미 있음)은 건드리지 않는다
     if (!("photo" in s) && photos[s.id]) { s.photo = photos[s.id]; changed = true; }
   }
-  if (changed) { data = { ...data, students: [...data.students] }; emit(); }
+  for (const u of data.users) {
+    if (!("photo" in u) && userPhotos[u.id]) { u.photo = userPhotos[u.id]; changed = true; }
+  }
+  if (changed) { data = { ...data, students: [...data.students], users: [...data.users] }; emit(); }
 }
 
 // ───────── 실시간 반영 ─────────
@@ -256,7 +259,8 @@ export async function changePassword(current: string, next: string): Promise<str
   return null;
 }
 
-const stripPw = (u: User) => ({ ...u, password: undefined });
+// 사진은 setMyPhoto 로만 따로 저장한다 (다른 정보를 고칠 때마다 사진을 다시 보내지 않게)
+const stripPw = (u: User) => ({ ...u, password: undefined, photo: undefined });
 
 // ───────── 교사별 메세지 ─────────
 export const MSG_MAX_IMAGES = 5;
@@ -773,6 +777,18 @@ export function setStudentPhoto(id: string, photo: string | null): string | null
   if (photo && (!photo.startsWith("data:image/") || photo.length > PHOTO_LIMIT_CHARS)) return "사진 용량이 너무 큽니다. 다시 시도해 주세요.";
   s.photo = photo ?? undefined;
   remote.update("students", { id: s.id }, { photo });
+  emit();
+  return null;
+}
+
+/** 내 얼굴 사진 등록·삭제 (null이면 삭제). 본인만 바꿀 수 있다(DB 트리거도 같은 규칙) */
+export function setMyPhoto(photo: string | null): string | null {
+  const u = me();
+  if (!u) return "로그인이 필요합니다.";
+  if (photo && (!photo.startsWith("data:image/") || photo.length > PHOTO_LIMIT_CHARS)) return "사진 용량이 너무 큽니다. 다시 시도해 주세요.";
+  u.photo = photo ?? undefined;
+  data = { ...data, users: [...data.users] };
+  remote.update("profiles", { id: u.id }, { photo });
   emit();
   return null;
 }

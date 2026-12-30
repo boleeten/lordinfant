@@ -25,8 +25,11 @@ create table if not exists infant.profiles (
   push_allowed boolean not null default false,
   admin_scope text,
   birth_date text check (birth_date is null or birth_date ~ '^\d{4}-\d{2}-\d{2}$'), -- 교사 생년월일. 음력 2월 30일도 있어 글자로 저장
-  birth_lunar boolean not null default false -- true면 음력
+  birth_lunar boolean not null default false, -- true면 음력
+  photo text -- 본인이 등록한 얼굴 사진. 192×192로 줄인 이미지(data URL)
 );
+alter table infant.profiles drop constraint if exists profiles_photo_size;
+alter table infant.profiles add constraint profiles_photo_size check (photo is null or (photo like 'data:image/%' and length(photo) <= 24000));
 
 create table if not exists infant.classes (
   id text primary key,                       -- 예: g1-4-1, 새친구반은 g1-new
@@ -211,6 +214,16 @@ end $$;
 
 drop trigger if exists guard_profile on infant.profiles;
 create trigger guard_profile before update on infant.profiles for each row execute function infant.guard_profile();
+
+-- 얼굴 사진은 본인만 바꿀 수 있다. 다른 사람이 바꾸려 하면 원래 사진을 그대로 둔다
+create or replace function infant.guard_profile_photo() returns trigger
+language plpgsql security definer set search_path = infant as $$
+begin
+  if auth.uid() is not null and auth.uid() <> old.id then new.photo := old.photo; end if;
+  return new;
+end $$;
+drop trigger if exists guard_profile_photo on infant.profiles;
+create trigger guard_profile_photo before update on infant.profiles for each row execute function infant.guard_profile_photo();
 
 -- 담당 교사는 학생의 사진·생년월일·성별·연락처·알레르기·단순 방문 표시를 바꿀 수 있다. 이름·반·상태는 관리자만.
 create or replace function infant.guard_student() returns trigger

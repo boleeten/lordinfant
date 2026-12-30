@@ -120,6 +120,7 @@ async function run(req, res) {
     const { error } = await sb.auth.admin.updateUserById(target.id, { email: `${loginId}@${EMAIL_DOMAIN}`, ban_duration: "876000h" });
     if (error) return fail(res, 500, `계정을 삭제하지 못했습니다. (${error.message})`);
     await sb.from("profiles").update({ login_id: loginId, roles: [], active: false, push_allowed: false }).eq("id", target.id);
+    await sb.from("profiles").update({ photo: null }).eq("id", target.id); // 얼굴 사진은 남기지 않는다
     await Promise.all([sb.from("push_subscriptions").delete().eq("user_id", target.id), sb.from("notifications").delete().eq("user_id", target.id)]);
     return res.status(200).json({ ok: true, mode: "soft", loginId });
   }
