@@ -922,8 +922,8 @@ export async function upsertUser(u: Partial<User> & { name: string; loginId: str
     const r = await remote.adminUsers<{ user: Record<string, unknown>; tempPassword: string }>({ action: "create", loginId: u.loginId, name: u.name, group: u.group, roles: u.roles });
     if (typeof r === "string") return r;
     const p = r.user;
-    data.users.push({ id: String(p.id), loginId: String(p.login_id), name: String(p.name), roles: p.roles as Role[], group: (p.group as 1 | 2 | null) ?? null, password: "", active: true, mustChangePassword: true, pushAllowed: false, birthDate: u.birthDate ?? null, birthLunar: !!u.birthLunar });
-    if (u.birthDate) remote.update("profiles", { id: String(p.id) }, { birthDate: u.birthDate, birthLunar: !!u.birthLunar });
+    data.users.push({ id: String(p.id), loginId: String(p.login_id), name: String(p.name), roles: p.roles as Role[], group: (p.group as 1 | 2 | null) ?? null, password: "", active: true, mustChangePassword: true, pushAllowed: false, birthDate: u.birthDate ?? null, birthLunar: !!u.birthLunar, teams: u.teams ?? [] });
+    if (u.birthDate || u.teams?.length) remote.update("profiles", { id: String(p.id) }, { birthDate: u.birthDate ?? null, birthLunar: !!u.birthLunar, teams: u.teams ?? [] });
     audit("계정 등록", `${u.name} (${u.loginId})`, "-", "임시 비밀번호 발급");
     emit();
     return { tempPassword: r.tempPassword };
@@ -1057,6 +1057,28 @@ export function updateSettings(patch: Partial<Data["settings"]>) {
   Object.assign(data.settings, patch);
   remote.upsert("settings", { id: 1, data: data.settings });
   emit();
+}
+
+// ───────── 팀 (행정팀·기획팀 등) ─────────
+const DEFAULT_TEAMS = ["행정팀", "기획팀", "예배팀", "양육팀"];
+export const teamNames = (d: Data): string[] => d.settings.teams ?? DEFAULT_TEAMS;
+
+export function addTeam(input: string): string | null {
+  const name = input.replace(/\s+/g, "");
+  if (!/^[가-힣A-Za-z0-9]{1,10}$/.test(name)) return "팀 이름은 한글·영문·숫자 10자까지 적어 주세요.";
+  if (teamNames(data).includes(name)) return "이미 있는 팀입니다.";
+  updateSettings({ teams: [...teamNames(data), name] });
+  audit("팀 추가", name, "-", "추가");
+  return null;
+}
+
+/** 배정된 교사가 있는 팀은 지우지 않는다 (교사 태그가 말없이 사라지지 않게) */
+export function removeTeam(name: string): string | null {
+  const n = data.users.filter((u) => u.teams?.includes(name)).length;
+  if (n) return `${name}에 배정된 교사가 ${n}명 있습니다. 교사 수정에서 먼저 팀을 해제해 주세요.`;
+  updateSettings({ teams: teamNames(data).filter((t) => t !== name) });
+  audit("팀 삭제", name, "-", "삭제");
+  return null;
 }
 
 /** 아직 졸업 처리하지 않은 마지막 나이 학생 (등록·장결자) */

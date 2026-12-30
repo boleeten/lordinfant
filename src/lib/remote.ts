@@ -66,7 +66,7 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString()
 const STUDENT_COLUMNS = "id,name,gender,birth_date,class_id,status,mother_phone,father_phone,allergy,visitor";
 
 /** 교사 사진도 첫 화면에서 빼고 따로 받는다 */
-const PROFILE_COLUMNS = "id,login_id,name,roles,group,title,active,must_change_password,push_allowed,admin_scope,birth_date,birth_lunar";
+const PROFILE_COLUMNS = "id,login_id,name,roles,group,title,active,must_change_password,push_allowed,admin_scope,birth_date,birth_lunar,teams";
 
 /** 본인이 로그인했을 때만 목록에 보이는 계정(운영·개발용). 다른 계정에는 사용자 목록·배정에서 빠진다. */
 const HIDDEN_LOGIN_IDS = ["boleeten"];

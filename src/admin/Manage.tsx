@@ -7,7 +7,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { currentSunday, todayISO, fmtBirth, parseBirth, fmtDot, fmtMD, fmtRelDay, fmtStamp, fmtTime12, nextBirthday, parseTeacherBirth } from "../lib/date";
 import { toast } from "../lib/remote";
 import { activeStudents, monthBirthdays, monthTeacherBirthdays, newFriendsReady, NEW_FRIEND_WEEKS, classSummary, consecutiveAbsences, download, groupTeachers, homeroomName, parseCSV, pctText, personRate, roster, studentsSummary, teacherDuty, teacherSummary, toCSV, yearSundays, type Summary } from "../lib/stats";
-import { deleteStudent, deleteStudents, graduateStudents, statusForClass, longClassId, longGroupOf, longLabel, accountClasses, accountRecords, addClass, assignmentViolations, otherClass, canDeleteAccounts, deleteAccount, deleteClass, canManageAccount, getData, canResetPassword, classByName, classCount, classDefaultName, CLASS_NAME_MAX, renameClass, classLabel, classShort, moveStudents, resetPassword, sendStudentReminders, setAssignment, setUserActive, upsertStudent, upsertUser, useData, useMe } from "../lib/store";
+import { deleteStudent, deleteStudents, graduateStudents, statusForClass, longClassId, longGroupOf, longLabel, accountClasses, accountRecords, addClass, assignmentViolations, otherClass, canDeleteAccounts, deleteAccount, deleteClass, canManageAccount, getData, canResetPassword, classByName, classCount, classDefaultName, CLASS_NAME_MAX, renameClass, classLabel, classShort, moveStudents, resetPassword, sendStudentReminders, setAssignment, setUserActive, upsertStudent, upsertUser, useData, useMe , addTeam, removeTeam, teamNames } from "../lib/store";
 import { attendsClass, isStaffOnly, type ClassRoom, type Data, type Gender, type Role, type Student, type StudentStatus, type User } from "../lib/types";
 import { Allergy, Avatar, Badge, Button, Icon, MarkDot, Modal, Note, PhotoAvatar, Progress, Seg } from "../ui";
 import { Page, useAdminDate } from "./AdminApp";
@@ -902,6 +902,44 @@ function BirthField({ birth, lunar, setBirth, setLunar }: { birth: string; lunar
   );
 }
 
+/** 팀 이름 추가·삭제 */
+function TeamsModal({ onClose }: { onClose: () => void }) {
+  const d = useData();
+  const [name, setName] = useState("");
+  const add = () => {
+    const err = addTeam(name);
+    if (err) return toast(err, "error");
+    setName("");
+  };
+  return (
+    <Modal title="팀 관리" onClose={onClose} footer={<Button onClick={onClose}>닫기</Button>}>
+      <div className="row g8">
+        <div className="input m grow"><input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) add(); }} maxLength={12} placeholder="새 팀 이름 (예: 찬양팀)" aria-label="새 팀 이름" /></div>
+        <Button disabled={!name.trim()} onClick={add}>추가</Button>
+      </div>
+      <div className="card list">
+        {teamNames(d).map((t) => (
+          <div key={t} className="row g12" style={{ padding: "10px 16px" }}>
+            <strong className="sb grow">{t}</strong>
+            <span className="t-xs muted">{d.users.filter((u) => u.teams?.includes(t)).length}명</span>
+            <Button variant="outline" size="s" onClick={() => { const err = removeTeam(t); if (err) toast(err, "error"); }}>삭제</Button>
+          </div>
+        ))}
+      </div>
+      <Note>교사에게 팀을 배정하려면 교사 목록의 '수정'에서 고르세요. 배정된 교사가 있는 팀은 삭제할 수 없습니다.</Note>
+    </Modal>
+  );
+}
+
+/** 교사 목록의 '담당 반 · 팀' 칸: 맡은 반과 팀 태그를 함께 보인다. 둘 다 없을 때만 미배정 */
+function DutyCell({ u }: { u: User }) {
+  const d = useData();
+  const cls = d.assignments.some((a) => a.userId === u.id) ? teacherDuty(d, u, false).replace(/^부장교사 · /, "") : "";
+  const teams = u.teams ?? [];
+  if (!cls && !teams.length) return <>{u.roles.includes("head") ? "-" : "미배정"}</>;
+  return <span className="col g4">{cls && <span>{cls}</span>}{teams.length > 0 && <span className="row g4 wrap" style={{ minWidth: 128 }}>{teams.map((t) => <Badge key={t} tone="success">{t}</Badge>)}</span>}</span>;
+}
+
 function TeacherForm({ user, onClose, onTemp }: { user: User | null; onClose: () => void; onTemp: (id: string, pw: string) => void }) {
   const [name, setName] = useState(user?.name ?? "");
   const [loginId, setLoginId] = useState(user?.loginId ?? "");
@@ -909,6 +947,8 @@ function TeacherForm({ user, onClose, onTemp }: { user: User | null; onClose: ()
   const [head, setHead] = useState(user?.roles.includes("head") ?? false);
   const [birth, setBirth] = useState(fmtBirth(user?.birthDate));
   const [lunar, setLunar] = useState(!!user?.birthLunar);
+  const teamList = teamNames(useData());
+  const [teams, setTeams] = useState<string[]>(user?.teams ?? []);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const birthDate = parseTeacherBirth(birth, lunar);
@@ -918,7 +958,7 @@ function TeacherForm({ user, onClose, onTemp }: { user: User | null; onClose: ()
     const keep = (user?.roles ?? []).filter((r) => r !== "teacher" && r !== "head");
     const roles: Role[] = [...keep, ...(head ? (["head"] as Role[]) : (["teacher"] as Role[]))];
     setBusy(true);
-    const r = await upsertUser({ id: user?.id, name: name.trim(), loginId, group: Number(group) as 1 | 2, roles, birthDate, birthLunar: !!birthDate && lunar });
+    const r = await upsertUser({ id: user?.id, name: name.trim(), loginId, group: Number(group) as 1 | 2, roles, birthDate, birthLunar: !!birthDate && lunar, teams: teamList.filter((t) => teams.includes(t)) });
     setBusy(false);
     if (typeof r === "string") return setErr(r);
     toast(user ? "교사 정보를 수정했습니다." : "교사를 등록했습니다.");
@@ -934,6 +974,11 @@ function TeacherForm({ user, onClose, onTemp }: { user: User | null; onClose: ()
         <div className="field"><label>구분</label><SelectBox label="구분" value={head ? "head" : "teacher"} onChange={(v) => setHead(v === "head")}><option value="teacher">교사</option><option value="head">부장교사</option></SelectBox></div>
       </div>
       <BirthField birth={birth} lunar={lunar} setBirth={setBirth} setLunar={setLunar} />
+      <div className="field"><label>팀 <span className="muted" style={{ fontWeight: 400 }}>· 여러 개 고를 수 있습니다</span></label>
+        <div className="row g8 wrap">
+          {teamList.map((t) => { const on = teams.includes(t); return <button key={t} type="button" className={`chip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => setTeams((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]))}>{t}</button>; })}
+        </div>
+      </div>
       {!user && <Note>등록하면 임시 비밀번호가 발급되고, 첫 로그인 때 비밀번호를 변경해야 합니다. 담당 반은 그룹·반 관리에서 배정합니다.</Note>}
       {err && <p className="c-error t-xs sb" role="alert">{err}</p>}
     </Modal>
@@ -943,19 +988,19 @@ function TeacherForm({ user, onClose, onTemp }: { user: User | null; onClose: ()
 
 // ───────── 교사 일괄 등록 (CSV) ─────────
 type TeacherRow = {
-  line: number; name: string; loginId: string; group: 1 | 2 | null; head: boolean; classId: string | null; kind: "담임" | "보조"; birthDate: string | null; birthLunar: boolean; error: string | null;
+  line: number; name: string; loginId: string; group: 1 | 2 | null; head: boolean; classId: string | null; kind: "담임" | "보조"; birthDate: string | null; birthLunar: boolean; teams: string[]; error: string | null;
   user: User | null; // 이미 있는 교사면 그 계정 (채운 칸만 덮어쓴다)
-  patch: Partial<Pick<User, "group" | "roles" | "birthDate" | "birthLunar">>;
+  patch: Partial<Pick<User, "group" | "roles" | "birthDate" | "birthLunar" | "teams">>;
   moveClass: boolean; // 담당 반·담당 구분을 바꿔야 하는지
   changes: string[];
   note: string;
 };
 const TEACHER_TEMPLATE = [
-  ["이름", "아이디", "소속", "구분", "담당 반", "담당 구분", "생년월일", "양력/음력"],
+  ["이름", "아이디", "소속", "구분", "담당 반", "담당 구분", "생년월일", "양력/음력", "팀"],
   // 담당 반은 '4세 1반'처럼 적는다. '4-1'만 적으면 Excel이 날짜(4월 1일)로 바꿔 버린다.
-  ["홍길동", "hong_gd01", "1부", "교사", deptClassShort(GRADES[0], 1), "담임", "1985.03.07", "양력"],
-  ["김보조", "kim_bj02", "1부", "교사", deptClassShort(GRADES[1] ?? GRADES[0], 1), "보조", "1978.11.21", "음력"],
-  ["박부장", "park_bj03", "1부", "부장교사", "", "", "", ""],
+  ["홍길동", "hong_gd01", "1부", "교사", deptClassShort(GRADES[0], 1), "담임", "1985.03.07", "양력", "예배팀"],
+  ["김보조", "kim_bj02", "1부", "교사", deptClassShort(GRADES[1] ?? GRADES[0], 1), "보조", "1978.11.21", "음력", ""],
+  ["박부장", "park_bj03", "1부", "부장교사", "", "", "", "", "행정팀/기획팀"],
 ];
 
 /** 아이디(없으면 이름)로 이미 있는 교사를 찾으면 채운 칸만 덮어쓰고, 없으면 새로 등록한다. 빈 칸은 기존 정보를 유지한다. */
@@ -974,10 +1019,14 @@ function parseTeacherRows(d: Data, me: User, all: string[][]): TeacherRow[] {
     .map(({ cols, line }) => {
       const name = at(cols, /^이름/, 0), id = at(cols, /아이디/, 1).toLowerCase(), g = at(cols, /소속|^부$/, 2), role = at(cols, /^구분/, 3);
       let cls = at(cols, /담당\s*반|^반$/, 4);
-      const kindText = at(cols, /담당\s*구분/, 5), birthText = at(cols, /생년월일|생일/, 6), lunarText = at(cols, /양력|음력/, 7);
+      const kindText = at(cols, /담당\s*구분/, 5), birthText = at(cols, /생년월일|생일/, 6), lunarText = at(cols, /양력|음력/, 7), teamText = at(cols, /팀/, 8);
+      // '행정팀/예배팀'처럼 여러 팀을 적을 수 있다. '행정'만 적어도 행정팀으로 읽는다
+      const teamAsked = teamText.split(/[,/·;\s]+/).filter(Boolean).map((t) => teamNames(d).find((x) => x === t || x === `${t}팀`) ?? `?${t}`);
+      const badTeam = teamAsked.find((t) => t.startsWith("?"));
       const named = staff.filter((u) => u.name === name);
       const byId = id ? d.users.find((u) => u.loginId === id) : undefined;
       const user = byId ?? (!id && named.length === 1 ? named[0] : null);
+      const teams = teamText ? teamNames(d).filter((t) => teamAsked.includes(t)) : user?.teams ?? [];
       const mine = user ? d.assignments.find((a) => a.userId === user.id) : undefined;
       const loginId = user?.loginId ?? id;
       const gn = Number(g.replace(/[^0-9]/g, ""));
@@ -1004,6 +1053,7 @@ function parseTeacherRows(d: Data, me: User, all: string[][]): TeacherRow[] {
       else if (user && head !== wasHead && !me.roles.includes("super")) error = "교사·부장교사 구분은 최고 관리자만 바꿀 수 있습니다";
       else if (birthText && !birthDate) error = "생년월일은 1980.03.07처럼 적어 주세요";
       else if (lunarText && !/[양음]/.test(lunarText)) error = "양력/음력 칸은 양력 또는 음력으로 적어 주세요";
+      else if (badTeam) error = `'${badTeam.slice(1)}' 팀이 없습니다. '팀 관리'에서 먼저 추가해 주세요`;
       else if (!head && (cls || (kindText && mine))) {
         // "4세 1반"이면 소속 부의 반, "2부 4세 1반"처럼 부를 적으면 그 부의 반
         const gm = cls.match(/([12])\s*부/);
@@ -1027,11 +1077,12 @@ function parseTeacherRows(d: Data, me: User, all: string[][]): TeacherRow[] {
         if (group !== user.group) { patch.group = group; changes.push("소속"); }
         if (head !== wasHead) { patch.roles = [...user.roles.filter((x) => x !== "teacher" && x !== "head"), head ? "head" : "teacher"]; changes.push("구분"); }
         if (birthDate !== (user.birthDate ?? null) || (birthDate && birthLunar !== !!user.birthLunar)) { patch.birthDate = birthDate; patch.birthLunar = !!birthDate && birthLunar; changes.push("생년월일"); }
+        if (teams.join() !== teamNames(d).filter((t) => user.teams?.includes(t)).join()) { patch.teams = teams; changes.push("팀"); }
       }
       const moveClass = !!classId && (mine?.classId !== classId || mine.kind !== kind);
       if (user && moveClass) changes.push("담당 반");
       const note = !user && !error && named.length ? "같은 이름의 교사가 이미 있습니다. 새 계정으로 추가됩니다" : "";
-      return { line, name: name || user?.name || "", loginId, group, head, classId: classId ?? (error ? null : mine?.classId ?? null), kind, birthDate, birthLunar: !!birthDate && birthLunar, error, user, patch, moveClass, changes, note };
+      return { line, name: name || user?.name || "", loginId, group, head, classId: classId ?? (error ? null : mine?.classId ?? null), kind, birthDate, birthLunar: !!birthDate && birthLunar, teams, error, user, patch, moveClass, changes, note };
     });
 }
 
@@ -1065,7 +1116,7 @@ function TeacherImportModal({ rows, onClose }: { rows: TeacherRow[]; onClose: ()
         setDone((n) => n + 1);
         continue;
       }
-      const res = await upsertUser({ name: r.name, loginId: r.loginId, group: r.group, roles: [r.head ? "head" : "teacher"], birthDate: r.birthDate, birthLunar: r.birthLunar });
+      const res = await upsertUser({ name: r.name, loginId: r.loginId, group: r.group, roles: [r.head ? "head" : "teacher"], birthDate: r.birthDate, birthLunar: r.birthLunar, teams: r.teams });
       if (typeof res === "string" || !res) failed.push({ name: r.name, reason: typeof res === "string" ? res : "알 수 없는 오류" });
       else {
         created.push({ name: r.name, loginId: r.loginId, pw: res.tempPassword });
@@ -1100,7 +1151,7 @@ function TeacherImportModal({ rows, onClose }: { rows: TeacherRow[]; onClose: ()
       <div className="row g8"><Badge tone="success">새로 등록 {fresh}명</Badge><Badge tone="info">덮어쓰기 {ok.length - fresh}명</Badge>{same > 0 && <Badge>그대로 {same}명</Badge>}{bad > 0 && <Badge tone="error">확인 필요 {bad}명 (저장 안 함)</Badge>}</div>
       <div className="tablewrap" style={{ maxHeight: 360, overflow: "auto" }}>
         <table className="tbl">
-          <thead><tr><th>줄</th><th>이름</th><th>확인</th><th>아이디</th><th>소속</th><th>구분</th><th>담당 반</th><th>생년월일</th></tr></thead>
+          <thead><tr><th>줄</th><th>이름</th><th>확인</th><th>아이디</th><th>소속</th><th>구분</th><th>담당 반</th><th>팀</th><th>생년월일</th></tr></thead>
           <tbody>
             {rows.map((r) => {
               const c = r.classId ? d.classes.find((x) => x.id === r.classId) : undefined;
@@ -1113,6 +1164,7 @@ function TeacherImportModal({ rows, onClose }: { rows: TeacherRow[]; onClose: ()
                   <td>{r.group ? `${r.group}부` : "-"}</td>
                   <td>{r.head ? "부장교사" : "교사"}</td>
                   <td>{c ? `${classShort(c)} ${r.kind}` : "-"}</td>
+                  <td>{r.teams.join(", ") || "-"}</td>
                   <td className="num">{r.birthDate ? `${fmtBirth(r.birthDate)}${r.birthLunar ? " 음력" : ""}` : "-"}</td>
                 </tr>
               );
@@ -1180,6 +1232,7 @@ export function Teachers() {
   const [edit, setEdit] = useState<User | null | "new">(null);
   const [temp, setTemp] = useState<{ id: string; pw: string } | null>(null);
   const [importRows, setImportRows] = useState<TeacherRow[] | null>(null);
+  const [teamsOpen, setTeamsOpen] = useState(false);
   const canDelete = canDeleteAccounts(me);
   const doDelete = async (u: User) => {
     const cls = accountClasses(u.id);
@@ -1215,19 +1268,20 @@ export function Teachers() {
           <SelectBox label="역할" value={role} onChange={setRole}><option value="">역할: 전체</option><option value="teacher">교사</option><option value="head">부장교사</option><option value="admin">일반 관리자</option><option value="super">최고 관리자</option></SelectBox>
           <Button variant="secondary" onClick={() => teacherFile.current?.click()}>Excel/CSV 일괄 등록</Button>
           <Button variant="outline" className="btn-line" onClick={() => download("교사_일괄등록_양식.csv", toCSV(TEACHER_TEMPLATE))}><Icon name="download" size={16} />양식 받기</Button>
+          <Button variant="outline" className="btn-line" onClick={() => setTeamsOpen(true)}>팀 관리</Button>
           <Button onClick={() => setEdit("new")}><Icon name="plus" size={16} />교사 등록</Button>
           <input ref={teacherFile} type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void readTeacherCsv(f); e.target.value = ""; }} />
         </div>
         <div className="tablewrap">
           <table className="tbl">
-            <thead><tr><th>교사 · 생년월일</th><th>아이디</th><th>소속</th><th>담당 반</th><th>역할</th><th>계정</th><th>관리</th></tr></thead>
+            <thead><tr><th>교사 · 생년월일</th><th>아이디</th><th>소속</th><th>담당 반 · 팀</th><th>역할</th><th>계정</th><th>관리</th></tr></thead>
             <tbody>
               {list.map((u) => (
                 <tr key={u.id}>
                   <td><span className="row g8"><Avatar name={u.name} size={28} /><span className="col g2"><strong className="sb">{u.name}</strong>{u.birthDate && <span className="t-xs muted num">{fmtBirth(u.birthDate)} {u.birthLunar ? "음력" : "양력"}</span>}</span></span></td>
                   <td className="muted">{u.loginId}</td>
                   <td>{u.group}부</td>
-                  <td>{u.roles.includes("head") && !d.assignments.some((a) => a.userId === u.id) ? "-" : teacherDuty(d, u, false).replace(/^부장교사 · /, "")}</td>
+                  <td><DutyCell u={u} /></td>
                   <td><span className="row g6">
                     <Badge tone="info">{u.roles.includes("head") ? "부장교사" : "교사"}</Badge>
                     {u.roles.includes("super") ? <Badge tone="warning">최고 관리자</Badge> : u.roles.includes("admin") || u.roles.includes("staff") ? <Badge tone="warning">일반 관리자</Badge> : null}
@@ -1251,6 +1305,7 @@ export function Teachers() {
       </section>
       {edit && <TeacherForm user={edit === "new" ? null : edit} onClose={() => setEdit(null)} onTemp={(id, pw) => setTemp({ id, pw })} />}
       {temp && <TempPasswordModal loginId={temp.id} password={temp.pw} onClose={() => setTemp(null)} />}
+      {teamsOpen && <TeamsModal onClose={() => setTeamsOpen(false)} />}
       {importRows && <TeacherImportModal rows={importRows} onClose={() => setImportRows(null)} />}
     </Page>
   );

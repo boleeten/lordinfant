@@ -25,6 +25,8 @@ export interface User {
   adminScope?: string;
   birthDate?: string | null; // 교사 생년월일 YYYY-MM-DD (birthLunar면 음력 날짜)
   birthLunar?: boolean;
+  /** 배정된 팀 (행정팀·기획팀 등, 여러 개 가능). 반 담당과 별개다 */
+  teams?: string[];
   /** 본인이 등록한 얼굴 사진 (192×192로 줄인 data URL) */
   photo?: string;
 }
@@ -169,6 +171,8 @@ export interface Settings {
   sheetPrivateId?: string | null;
   /** 계정 삭제 권한을 받은 사용자 ID (계정 총괄은 항상 가능) */
   accountDeleters?: string[];
+  /** 교사에게 배정할 수 있는 팀 이름. 없으면 기본 네 팀 */
+  teams?: string[];
   lastBackup: string | null;
 }
 
