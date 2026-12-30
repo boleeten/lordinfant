@@ -27,7 +27,7 @@ export interface User {
   birthLunar?: boolean;
   /** 배정된 팀 (행정팀·기획팀 등, 여러 개 가능). 반 담당과 별개다 */
   teams?: string[];
-  /** 본인이 등록한 얼굴 사진 (192×192로 줄인 data URL) */
+  /** 본인이 등록한 얼굴 사진 (480×480으로 줄인 data URL) */
   photo?: string;
 }
 

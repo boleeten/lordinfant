@@ -7,7 +7,7 @@ import { classSummary, consecutiveAbsences, monthBirthdays, monthTeacherBirthday
 import { classLabel, logout, markAllRead, markRead, setMyPhoto, setPushAllowed, setStudentInfo, setStudentPhoto, type StudentInfo, useData, useMe } from "../lib/store";
 import type { Gender, Student } from "../lib/types";
 import { Allergy, Avatar, Badge, Button, Icon, MarkDot, Note, Progress, Sheet } from "../ui";
-import { PhotoCropper, photoKB } from "../ui/PhotoCropper";
+import { PhotoCropper, photoKB, TEACHER_PHOTO } from "../ui/PhotoCropper";
 import { NoteSheet } from "./Attendance";
 import { RecentTalents } from "./Talent";
 import { PasswordForm } from "./Auth";
@@ -610,7 +610,7 @@ function MyPhotoButtons() {
         if (!f.type.startsWith("image/")) return toast("사진 파일만 등록할 수 있습니다.", "error");
         setCropFile(f);
       }} />
-      {cropFile && <PhotoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(photo) => { save(photo); setCropFile(null); }} />}
+      {cropFile && <PhotoCropper file={cropFile} size={TEACHER_PHOTO.size} maxChars={TEACHER_PHOTO.maxChars} onCancel={() => setCropFile(null)} onDone={(photo) => { save(photo); setCropFile(null); }} />}
     </>
   );
 }

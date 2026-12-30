@@ -27,10 +27,10 @@ create table if not exists infant.profiles (
   birth_date text check (birth_date is null or birth_date ~ '^\d{4}-\d{2}-\d{2}$'), -- 교사 생년월일. 음력 2월 30일도 있어 글자로 저장
   birth_lunar boolean not null default false, -- true면 음력
   teams text[] not null default '{}', -- 배정된 팀 (행정팀·기획팀 등, 여러 개 가능)
-  photo text -- 본인이 등록한 얼굴 사진. 192×192로 줄인 이미지(data URL)
+  photo text -- 본인이 등록한 얼굴 사진. 480×480으로 줄인 이미지(data URL)
 );
 alter table infant.profiles drop constraint if exists profiles_photo_size;
-alter table infant.profiles add constraint profiles_photo_size check (photo is null or (photo like 'data:image/%' and length(photo) <= 24000));
+alter table infant.profiles add constraint profiles_photo_size check (photo is null or (photo like 'data:image/%' and length(photo) <= 100000));
 
 create table if not exists infant.classes (
   id text primary key,                       -- 예: g1-4-1, 새친구반은 g1-new

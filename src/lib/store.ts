@@ -781,11 +781,13 @@ export function setStudentPhoto(id: string, photo: string | null): string | null
   return null;
 }
 
+/** 교사 사진은 학생 사진보다 크게(480×480, 약 70KB 이하) 받는다 */
+export const USER_PHOTO_LIMIT_CHARS = 100000;
 /** 내 얼굴 사진 등록·삭제 (null이면 삭제). 본인만 바꿀 수 있다(DB 트리거도 같은 규칙) */
 export function setMyPhoto(photo: string | null): string | null {
   const u = me();
   if (!u) return "로그인이 필요합니다.";
-  if (photo && (!photo.startsWith("data:image/") || photo.length > PHOTO_LIMIT_CHARS)) return "사진 용량이 너무 큽니다. 다시 시도해 주세요.";
+  if (photo && (!photo.startsWith("data:image/") || photo.length > USER_PHOTO_LIMIT_CHARS)) return "사진 용량이 너무 큽니다. 다시 시도해 주세요.";
   u.photo = photo ?? undefined;
   data = { ...data, users: [...data.users] };
   remote.update("profiles", { id: u.id }, { photo });
