@@ -603,6 +603,28 @@ create policy calendar_read on infant.calendar_events for select to authenticate
 drop policy if exists calendar_write on infant.calendar_events;
 create policy calendar_write on infant.calendar_events for all to authenticated using (infant.is_admin()) with check (infant.is_admin());
 
+-- ───────── 화면 선택 배경이미지 (한 장만 저장) ─────────
+-- 보기는 로그인한 교사·관리자, 올리기·바꾸기·삭제는 계정 총괄(owner)만
+create table if not exists infant.theme_background (
+  id int primary key default 1 check (id = 1),
+  image text not null check (image ~ '^data:image/(jpeg|png|webp);base64,' and length(image) <= 720000),
+  width int not null check (width > 0),
+  height int not null check (height > 0),
+  bytes int not null check (bytes > 0),
+  updated_at timestamptz not null default now()
+);
+alter table infant.theme_background enable row level security;
+
+drop policy if exists theme_bg_read on infant.theme_background;
+create policy theme_bg_read on infant.theme_background for select to authenticated using (infant.is_member());
+drop policy if exists theme_bg_insert on infant.theme_background;
+create policy theme_bg_insert on infant.theme_background for insert to authenticated with check (infant.is_member() and infant.has_role('owner'));
+drop policy if exists theme_bg_update on infant.theme_background;
+create policy theme_bg_update on infant.theme_background for update to authenticated
+  using (infant.is_member() and infant.has_role('owner')) with check (infant.is_member() and infant.has_role('owner'));
+drop policy if exists theme_bg_delete on infant.theme_background;
+create policy theme_bg_delete on infant.theme_background for delete to authenticated using (infant.is_member() and infant.has_role('owner'));
+
 -- ───────── 표 접근 권한 ─────────
 -- 새 Supabase 프로젝트는 표 권한을 자동으로 주지 않을 수 있어 직접 준다. 실제로 보이는 줄은 위의 RLS 정책이 정한다.
 -- 로그인하지 않은 사용자(anon)에게는 아무 권한도 주지 않는다.
@@ -644,5 +666,5 @@ where not exists (select 1 from infant.classes);
 
 commit;
 
--- 확인용: 처음 실행했을 때 표 17개, 반 7개(일반 6 + 새친구 1)가 나오면 완료
+-- 확인용: 처음 실행했을 때 표 19개, 반 7개(일반 6 + 새친구 1)가 나오면 완료
 select count(*) as "만들어진 표", (select count(*) from infant.classes) as "반" from pg_tables where schemaname = 'infant';

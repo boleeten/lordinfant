@@ -18,6 +18,7 @@ import { Messages } from "./Messages";
 import { Calendar } from "./Calendar";
 import { Talents } from "./Talents";
 import { QuickCheck } from "./QuickCheck";
+import { ThemeSettings } from "./Theme";
 import { Accounts, NotifySettings, Sheets, YearSettings } from "./Settings";
 
 const DateCtx = createContext<{ date: string; setDate: (d: string) => void }>({ date: currentSunday(), setDate: () => {} });
@@ -42,6 +43,7 @@ const MENU = [
   ["messages", "mail", "교사별 메세지 전달"],
   ["calendar", "calendarPlain", "캘린더"],
   ["accounts", "shield", "관리자 계정 관리"],
+  ["theme", "image", "배경이미지 설정"],
 ] as const;
 
 /** 조회 권한 일반 관리자(staff)에게 보이는 메뉴 */
@@ -301,7 +303,7 @@ export default function AdminApp() {
             </div>
           </Link>
           <nav className="col g4" aria-label="관리자 메뉴">
-            {MENU.filter(([to]) => (to !== "year" || SHOW_YEAR_MENU) && (staffOnly ? STAFF_MENU.includes(to) : (to !== "accounts" && to !== "notes") || u.roles.includes("super"))).map(([to, icon, label]) => (
+            {MENU.filter(([to]) => (to !== "year" || SHOW_YEAR_MENU) && (to !== "theme" || u.roles.includes("owner")) && (staffOnly ? STAFF_MENU.includes(to) : (to !== "accounts" && to !== "notes") || u.roles.includes("super"))).map(([to, icon, label]) => (
               <NavLink key={to} to={`/admin/${to}`} end={to === ""} onClick={() => setOpen(false)}>
                 <Icon name={icon} />
                 {label}
@@ -340,6 +342,7 @@ export default function AdminApp() {
           <Route path="teacher-attendance" element={<TeacherAttendance />} />
           <Route path="messages" element={<Messages />} />
           <Route path="accounts" element={<Accounts />} />
+          {u.roles.includes("owner") && <Route path="theme" element={<ThemeSettings />} />}
           <Route path="*" element={<Dashboard />} />
         </Routes>
         )}
