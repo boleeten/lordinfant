@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { addWeeks, currentSunday, todayISO, fmtBirth, fmtDateTimeKo, fmtDot, fmtKo, fmtMD, fmtStamp, sundaysOfMonth, ym } from "../lib/date";
 import { enablePush, pushPermission, sendTestNotification } from "../lib/push";
-import { toast } from "../lib/remote";
+import { remote, remoteEnabled, toast } from "../lib/remote";
 import { classSummary, consecutiveAbsences, monthBirthdays, monthTeacherBirthdays, newFriendsReady, NEW_FRIEND_WEEKS, groupTeachers, personRate, pctText, roster, teacherDuty, teacherSummary, yearSundays } from "../lib/stats";
 import { classLabel, logout, markAllRead, markRead, setMyPhoto, setPushAllowed, setStudentInfo, setStudentPhoto, type StudentInfo, useData, useMe } from "../lib/store";
 import type { Gender, Student } from "../lib/types";
@@ -258,6 +258,50 @@ export function TeacherHome() {
   );
 }
 
+/** 부장 홈: 이번 달 생일인 자기 부 학생. 부장은 학생 정보를 볼 권한이 없어 이름·반·날짜만 서버에서 따로 받는다 */
+function HeadBirthdays({ group }: { group: number }) {
+  const d = useData();
+  const today = todayISO();
+  const month = +today.slice(5, 7);
+  const [rows, setRows] = useState<{ id: string; name: string; classId: string; day: number }[] | null | undefined>(undefined);
+  useEffect(() => {
+    if (!remoteEnabled) return;
+    let on = true;
+    void remote.headBirthdays(month).then((r) => on && setRows(r), () => on && setRows(null));
+    return () => { on = false; };
+  }, [month, group]);
+  const inGroup = new Set(d.classes.filter((c) => c.group === group).map((c) => c.id));
+  const list = remoteEnabled
+    ? rows
+    : monthBirthdays(d.students.filter((s) => s.classId && inGroup.has(s.classId) && s.status !== "졸업" && s.status !== "교회이동"), month, today)
+        .map(({ s, day }) => ({ id: s.id, name: s.name, classId: s.classId!, day }));
+  return (
+    <>
+      <div className="row between">
+        <h2 className="t-base b">이번 달 생일</h2>
+        {list && <strong className="c-primary">{list.length}명</strong>}
+      </div>
+      <div className="card pad col g16">
+        {!list && <p className="muted" style={{ textAlign: "center" }}>{list === null ? "생일을 불러오지 못했습니다. 앱을 다시 열어 주세요." : "불러오는 중…"}</p>}
+        {list?.length === 0 && <p className="muted" style={{ textAlign: "center" }}>{month}월에 생일인 학생이 없습니다.</p>}
+        {list?.map((b) => {
+          const c = d.classes.find((x) => x.id === b.classId);
+          return (
+            <div key={b.id} className="row g12">
+              <Avatar name={b.name} />
+              <div className="col g2 grow">
+                <strong className="t-base sb">{b.name}</strong>
+                <span className="t-xs muted">{c ? `${classLabel(c)} · ` : ""}{month}월 {b.day}일</span>
+              </div>
+              {b.day === +today.slice(8, 10) && <Badge tone="error">오늘</Badge>}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 export function HeadHome() {
   const d = useData();
   const u = useMe()!;
@@ -294,6 +338,7 @@ export function HeadHome() {
             </div>
           ))}
         </div>
+        <HeadBirthdays group={g} />
         <TeacherBirthdays />
         <MonthEvents base="/h" />
       </div>

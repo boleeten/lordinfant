@@ -221,6 +221,13 @@ export const remote = {
       return `데이터를 불러오지 못했습니다. ${(e as Error).message}`;
     }
   },
+  /** 부장교사: 자기 부 학생의 m월 생일(이름·반·날짜만). 받지 못하면 null */
+  async headBirthdays(m: number): Promise<{ id: string; name: string; classId: string; day: number }[] | null> {
+    if (!sb) return null;
+    const { data, error } = await sb.rpc("head_birthdays", { m });
+    if (error) return null;
+    return (data as { id: string; name: string; class_id: string; day: number }[]).map((r) => ({ id: r.id, name: r.name, classId: r.class_id, day: r.day }));
+  },
   /** 학생·교사 사진만 따로 받는다 (첫 화면이 뜬 뒤에 호출). 받지 못하면 빈 값 */
   async photos(table: "students" | "profiles"): Promise<Record<string, string>> {
     if (!sb) return {};
