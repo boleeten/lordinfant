@@ -60,11 +60,11 @@ create table if not exists infant.students (
   father_phone text not null default '',
   allergy text not null default '' check (char_length(allergy) <= 200),
   visitor boolean not null default false, -- 새친구반의 단순 방문: 3주 연속 출석해도 반 배정 대상이 아님
-  photo text  -- 잘라서 줄인 192×192 이미지(data URL). 원본은 저장하지 않는다
+  photo text  -- 잘라서 줄인 480×480 이미지(data URL). 원본은 저장하지 않는다
 );
 -- 사진 용량 제한(약 18KB 이하): 무료 한도(DB 500MB) 안에서 관리하기 위한 장치
 alter table infant.students drop constraint if exists students_photo_size;
-alter table infant.students add constraint students_photo_size check (photo is null or (photo like 'data:image/%' and length(photo) <= 24000));
+alter table infant.students add constraint students_photo_size check (photo is null or (photo like 'data:image/%' and length(photo) <= 100000));
 
 -- 같은 주일·같은 학생의 출석은 한 줄만 존재한다(중복 방지). 줄이 없으면 미확인.
 create table if not exists infant.student_marks (

@@ -768,8 +768,8 @@ export function moveStudents(ids: string[], classId: string): string | null {
   return null;
 }
 
-/** 사진은 잘라서 줄인 작은 이미지(약 12KB 이하)만 받는다. 학생당 1장이며 바꾸면 이전 사진은 덮어쓴다. */
-export const PHOTO_LIMIT_CHARS = 24000;
+/** 사진은 잘라서 줄인 작은 이미지(480×480, 약 70KB 이하)만 받는다. 학생당 1장이며 바꾸면 이전 사진은 덮어쓴다. */
+export const PHOTO_LIMIT_CHARS = 100000;
 
 export function setStudentPhoto(id: string, photo: string | null): string | null {
   const s = data.students.find((x) => x.id === id);
@@ -781,7 +781,7 @@ export function setStudentPhoto(id: string, photo: string | null): string | null
   return null;
 }
 
-/** 교사 사진은 학생 사진보다 크게(480×480, 약 70KB 이하) 받는다 */
+/** 교사 사진도 480×480, 약 70KB 이하 */
 export const USER_PHOTO_LIMIT_CHARS = 100000;
 /** 내 얼굴 사진 등록·삭제 (null이면 삭제). 본인만 바꿀 수 있다(DB 트리거도 같은 규칙) */
 export function setMyPhoto(photo: string | null): string | null {

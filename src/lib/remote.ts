@@ -62,7 +62,7 @@ async function fetchAll<T>(table: string, opts: FetchOpts = {}): Promise<T[]> {
 }
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString();
-/** 학생 사진(data URL, 한 명당 최대 24KB)은 첫 화면에서 빼고, 화면이 뜬 뒤 따로 받는다 */
+/** 학생 사진(data URL, 한 명당 최대 약 70KB)은 첫 화면에서 빼고, 화면이 뜬 뒤 따로 받는다 */
 const STUDENT_COLUMNS = "id,name,gender,birth_date,class_id,status,mother_phone,father_phone,allergy,visitor";
 
 /** 교사 사진도 첫 화면에서 빼고 따로 받는다 */
